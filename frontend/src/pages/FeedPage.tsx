@@ -1,10 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { BookOpenText, PenLine, Users } from "lucide-react";
+import { ArrowUpRight, BookOpenText, PenLine, Users } from "lucide-react";
 import type { FeedResponse, SavedPostList } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
-import { BubiLoading, EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/shared/PageStates";
+import { BubiLoading, EmptyState, ErrorState, LoadingState } from "@/components/shared/PageStates";
 import { PostComposer } from "@/features/feed/PostComposer";
 import { FeedPostCard } from "@/features/feed/FeedPostCard";
 import { ApiRequestError, api, jsonBody } from "@/lib/api";
@@ -67,10 +67,17 @@ export function FeedPage() {
 
   return (
     <div className="home-feed-page space-y-6">
-      <PageTitle description="Bagikan rangkuman dan temukan cara belajar teman sekelas." eyebrow="Beranda" title="Ilmu dari teman" action={<div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><Link to="/friends"><Users aria-hidden="true"/>Belajar bersama</Link></Button><Button aria-controls="feed-post-composer" aria-expanded={composerOpen} onClick={() => setComposerOpen((open) => !open)}><PenLine aria-hidden="true" />{composerOpen ? "Tutup formulir" : "Tulis unggahan"}</Button></div>} />
+      <h1 className="sr-only">Beranda</h1>
       <div className="home-feed-layout grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="home-feed-column min-w-0 space-y-4">
-          <div className="flex w-fit gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="Cakupan feed">
+          <div className="home-brand-row hidden items-center gap-2.5 lg:flex">
+            <img alt="Deep Notes — Study Together" className="brand-wordmark-image brand-wordmark-image--home" src="/assets/brand-wordmark-study-together.png" />
+          </div>
+          <div className="home-feed-actions flex flex-wrap items-center gap-2" aria-label="Aksi beranda">
+            <Button asChild className="home-following-action" variant="secondary"><Link to="/following"><Users aria-hidden="true"/>Mengikuti</Link></Button>
+            <Button aria-controls="feed-post-composer" aria-expanded={composerOpen} onClick={() => setComposerOpen((open) => !open)}><PenLine aria-hidden="true" />{composerOpen ? "Tutup formulir" : "Tulis unggahan"}</Button>
+          </div>
+          <div className="home-feed-scope flex w-fit max-w-full gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="Cakupan feed">
             <Button aria-pressed={scope === "all"} onClick={() => setScope("all")} size="sm" variant={scope === "all" ? "default" : "ghost"}>Semua</Button>
             <Button aria-pressed={scope === "following"} onClick={() => setScope("following")} size="sm" variant={scope === "following" ? "default" : "ghost"}>Mengikuti</Button>
             <Button aria-pressed={scope === "saved"} onClick={() => setScope("saved")} size="sm" variant={scope === "saved" ? "default" : "ghost"}>Tersimpan</Button>
@@ -82,23 +89,26 @@ export function FeedPage() {
         </div>
         <aside className="home-feed-sidebar min-w-0 space-y-4 xl:sticky xl:top-24">
           <div className="home-resume-card relative isolate overflow-hidden rounded-3xl bg-navy p-5 text-white" data-reveal-card>
-            <img alt="" className="pointer-events-none absolute bottom-10 right-2 z-0 w-[34%] opacity-60" src="/assets/bubi-idle.svg" />
+            <img alt="" className="home-resume-art pointer-events-none absolute bottom-[-2.5rem] right-[-1rem] z-0 w-[74%] opacity-25" src="/assets/bubi-idle.svg" />
             <div className="relative z-10">
-              <p className="text-xs font-semibold text-white/90">Lanjutkan belajar</p>
-              <h2 className="mt-1 truncate pr-20 text-lg font-bold">{firstNotebook?.title ?? (notebooks.isError ? "Workspace belum termuat" : "Mulai ruang belajarmu")}</h2>
-              <p className="mt-1 truncate pr-20 text-sm text-white/90">{firstNotebook?.course || (firstNotebook ? "Lanjutkan belajar bersama Bubi." : notebooks.isError ? "Coba muat ulang daftar workspace." : "Buat workspace untuk menyimpan materi.")}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/85">Lanjutkan Belajar</p>
+              <h2 className="mt-2 max-w-[15rem] break-words text-xl font-extrabold leading-tight text-white">{firstNotebook?.title ?? (notebooks.isError ? "Workspace belum termuat" : "Mulai ruang belajarmu")}</h2>
+              <p className="mt-2 max-w-[14rem] text-sm leading-5 text-white/85">{firstNotebook?.course || (firstNotebook ? "Lanjutkan belajar bersama Bubi." : notebooks.isError ? "Coba muat ulang daftar workspace." : "Buat workspace untuk menyimpan materi.")}</p>
             {notebooks.isPending ? (
-              <Button className="mt-6 w-full bg-white text-navy hover:bg-secondary" disabled>Memuat workspace…</Button>
+              <Button className="home-resume-link mt-6 w-full" disabled>Memuat workspace…</Button>
             ) : notebooks.isError ? (
-              <Button className="mt-6 w-full bg-white text-navy hover:bg-secondary" onClick={() => void notebooks.refetch()}>Coba lagi</Button>
+              <Button className="home-resume-link mt-6 w-full" onClick={() => void notebooks.refetch()}>Coba lagi</Button>
             ) : (
-              <Button asChild className="mt-6 w-full bg-white text-navy hover:bg-secondary">
-                <Link to={firstNotebook ? `/workspaces/${firstNotebook.id}/companion` : "/workspaces/new"}>{firstNotebook ? "Lanjutkan dengan Bubi" : "Buat workspace"}</Link>
+              <Button asChild className="home-resume-link mt-6 w-full">
+                <Link to={firstNotebook ? `/workspaces/${firstNotebook.id}/companion` : "/workspaces/new"}>{firstNotebook ? <>Lanjutkan dengan Bubi<ArrowUpRight aria-hidden="true" className="ml-auto size-4" /></> : <>Buat workspace<ArrowUpRight aria-hidden="true" className="ml-auto size-4" /></>}</Link>
               </Button>
             )}
             </div>
           </div>
-          <section className="home-workspaces-card rounded-3xl border p-5" aria-labelledby="my-workspaces-title" data-reveal-card><div className="flex items-center justify-between gap-2"><h2 className="font-bold text-navy" id="my-workspaces-title">Workspace saya</h2><Button asChild size="sm" variant="ghost"><Link to="/workspaces">Lihat semua</Link></Button></div>{notebooks.isPending ? <p className="mt-3 text-sm text-muted-foreground">Memuat workspace…</p> : notebooks.isError ? <div className="mt-3 space-y-2"><p className="text-sm text-muted-foreground">Workspace belum berhasil dimuat.</p><Button onClick={() => void notebooks.refetch()} size="sm" variant="outline">Coba lagi</Button></div> : notebooks.data.length === 0 ? <p className="mt-3 text-sm leading-6 text-muted-foreground">Workspace yang kamu buat atau ikuti akan muncul di sini.</p> : <ul className="mt-3 space-y-2">{notebooks.data.slice(0, 3).map((notebook) => <li key={notebook.id}><Link className="home-workspace-link flex items-center gap-3 rounded-2xl p-3 transition-colors" to={`/workspaces/${notebook.id}`}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/80 text-primary"><BookOpenText aria-hidden="true" className="size-4" /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy">{notebook.title}</span><span className="block truncate text-xs text-muted-foreground">{notebook.course || "Ruang belajar"}</span></span></Link></li>)}</ul>}</section>
+          <section className="home-workspaces-card rounded-3xl p-4" aria-labelledby="my-workspaces-title" data-reveal-card>
+            <div className="flex items-center justify-between gap-2 px-1"><h2 className="font-extrabold text-navy" id="my-workspaces-title">Workspace Saya</h2><Button asChild className="text-navy hover:bg-white/30" size="sm" variant="ghost"><Link to="/workspaces">Lihat semua</Link></Button></div>
+            {notebooks.isPending ? <p className="mt-3 rounded-2xl bg-white/25 p-3 text-sm text-navy">Memuat workspace…</p> : notebooks.isError ? <div className="mt-3 space-y-2 rounded-2xl bg-white/30 p-3"><p className="text-sm text-navy">Workspace belum berhasil dimuat.</p><Button onClick={() => void notebooks.refetch()} size="sm" variant="outline">Coba lagi</Button></div> : notebooks.data.length === 0 ? <p className="mt-3 rounded-2xl bg-white/25 p-3 text-sm leading-6 text-navy">Workspace yang kamu buat atau ikuti akan muncul di sini.</p> : <ul className="mt-3 space-y-2">{notebooks.data.slice(0, 3).map((notebook) => <li className="home-workspace-link flex min-w-0 items-center gap-2 rounded-2xl p-3" key={notebook.id}><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/75 text-navy"><BookOpenText className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-navy">{notebook.title}</span><span className="block truncate text-xs text-navy/75">{notebook.course || "Ruang belajar"}</span></span><Button asChild className="home-workspace-open h-8 shrink-0 px-3" size="sm" variant="secondary"><Link aria-label={`Buka workspace ${notebook.title}`} to={`/workspaces/${notebook.id}`}>Buka</Link></Button></li>)}</ul>}
+          </section>
           <StreakCard className="home-streak-card" />
         </aside>
       </div>

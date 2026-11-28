@@ -163,9 +163,47 @@
 
 @layer components {
   .bubi-mascot-motion,
+  .bubi-mascot-motion__entrance,
   .bubi-mascot-motion__pose {
     display: inline-flex;
     flex: none;
+  }
+
+  .bubi-mascot-motion[data-speaking="true"]:not([data-bubi-paused]) {
+    animation: bubi-speaking 520ms ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  .bubi-mascot-motion__entrance[data-entering="true"] {
+    animation: bubi-enter-rise 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .bubi-mascot-motion[data-speaking="true"]:not([data-bubi-paused]) .bubi-part--mouth {
+    animation: bubi-speaking-mouth 240ms ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .bubi-mascot-motion[data-bubi-paused="true"],
+  .bubi-mascot-motion[data-bubi-paused="true"] .bubi-mascot-motion__entrance,
+  .bubi-mascot-motion[data-bubi-paused="true"] .bubi-mascot-motion__pose,
+  .bubi-mascot-motion[data-bubi-paused="true"] .bubi-part {
+    animation-play-state: paused !important;
+  }
+
+  @keyframes bubi-speaking {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    45% { transform: translateY(-1.5px) scaleY(1.012); }
+  }
+
+  @keyframes bubi-speaking-mouth {
+    from { transform: scaleY(.9); }
+    to { transform: scaleY(1.55); }
+  }
+
+  @keyframes bubi-enter-rise {
+    from { opacity: .35; transform: translateY(2.25rem) scale(.88); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   .bubi-mascot-art {
@@ -676,6 +714,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bubi-mascot-motion[data-speaking="true"] {
+    animation: none !important;
+  }
+  .bubi-mascot-motion[data-speaking="true"] .bubi-part--mouth {
+    animation: none !important;
+    transform: none !important;
+  }
   .bubi-mascot-motion__pose,
   .bubi-mascot-motion__pose .bubi-part {
     animation: none !important;

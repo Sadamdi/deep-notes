@@ -1,7 +1,11 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const userId = "a9d101e4-4410-45bb-8256-ff31a18a47fb";
 const notebookId = "d1c7d4c7-cb6c-4bd3-a775-1d72c0107c71";
+const evidenceDir = fileURLToPath(new URL("../../docs/version/evidence/v20261128-figcraft-reactive-bubi/", import.meta.url));
 
 function envelope(data: unknown, status = 200) {
   return { status, contentType: "application/json", body: JSON.stringify({ success: true, data }) };
@@ -203,6 +207,10 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await expect(page.getByRole("heading", { name: "Workspace saya" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Lanjutkan dengan Bubi" })).toHaveAttribute("href", `/workspaces/${notebookId}/companion`);
     await expectNoHorizontalOverflow(page);
+    if (width === 390) {
+      await mkdir(evidenceDir, { recursive: true });
+      await page.screenshot({ path: join(evidenceDir, "home-mobile-390.png"), animations: "disabled", timeout: 10_000 });
+    }
   }
 
   await page.setViewportSize({ width: 1440, height: 1024 });
@@ -224,17 +232,21 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
   });
   expect(Math.abs(topbarAlignment.brandCenter - topbarAlignment.notificationCenter)).toBeLessThan(2);
   expect(topbarAlignment.borderBottomWidth).toBe("0px");
+  await mkdir(evidenceDir, { recursive: true });
+  await page.screenshot({ path: join(evidenceDir, "home-desktop-1440.png"), animations: "disabled", timeout: 10_000 });
   await page.goto("/workspaces");
   await expect(page.getByRole("heading", { name: "Semua workspace" })).toBeVisible();
   await expect(page.locator(".workspace-list-card")).toHaveCount(1);
   await expect(page.locator(".workspace-cover__label")).toContainText("Informatika");
   await expect(page.locator(".workspace-list-card")).toContainText("owner");
   await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: join(evidenceDir, "workspaces-desktop-1440.png"), animations: "disabled", timeout: 10_000 });
 
   await page.goto(`/workspaces/${notebookId}`);
   await expect(page.locator(".workspace-learning-panel")).toHaveCount(3);
   const desktopColumns = await page.locator(".workspace-learning-panels").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
+  await page.screenshot({ path: join(evidenceDir, "workspace-detail-desktop-1440.png"), animations: "disabled", timeout: 10_000 });
 
   hasNotebook = false;
   await page.setViewportSize({ width: 390, height: 850 });

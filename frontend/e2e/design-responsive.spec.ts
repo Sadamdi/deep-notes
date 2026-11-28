@@ -177,7 +177,20 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await expectNoHorizontalOverflow(page);
 
     await page.goto("/home");
+    const mobileTopbar = page.locator(".app-content-surface > header.sticky");
+    await expect(mobileTopbar.locator(".app-wordmark-link")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Navigasi bawah" })).toBeVisible();
+    const mobileTopbarLayout = await mobileTopbar.evaluate((element) => {
+      const brand = element.querySelector(".app-wordmark-link")!.getBoundingClientRect();
+      const notification = element.querySelector("button[aria-label^='Buka notifikasi']")!.getBoundingClientRect();
+      return {
+        brandCenter: brand.top + brand.height / 2,
+        notificationCenter: notification.top + notification.height / 2,
+        borderBottomWidth: getComputedStyle(element).borderBottomWidth,
+      };
+    });
+    expect(Math.abs(mobileTopbarLayout.brandCenter - mobileTopbarLayout.notificationCenter)).toBeLessThan(2);
+    expect(mobileTopbarLayout.borderBottomWidth).toBe("0px");
     await page.getByRole("button", { name: "Buka menu" }).click();
     const mobileMenu = page.getByRole("navigation", { name: "Navigasi seluler" });
     await expect(mobileMenu.getByRole("link", { name: "Teman belajar" })).toBeVisible();
@@ -194,19 +207,23 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
 
   await page.setViewportSize({ width: 1440, height: 1024 });
   await page.goto("/home");
-  const homeBrand = page.locator(".home-brand-row");
+  const homeBrand = page.locator(".app-desktop-topbar .app-wordmark-link");
   const resumeCard = page.locator(".home-resume-card");
   await expect(homeBrand).toBeVisible();
   await expect(resumeCard).toBeVisible();
   await expect.poll(() => homeBrand.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
-  const homeHeaderLayout = await page.evaluate(() => ({
-    brandTop: document.querySelector(".home-brand-row")!.getBoundingClientRect().top,
-    resumeTop: document.querySelector(".home-resume-card")!.getBoundingClientRect().top,
-    actionsTop: document.querySelector(".home-feed-actions")!.getBoundingClientRect().top,
-  }));
-  expect(Math.abs(homeHeaderLayout.brandTop - homeHeaderLayout.resumeTop)).toBeLessThan(2);
-  expect(homeHeaderLayout.actionsTop).toBeGreaterThan(homeHeaderLayout.brandTop);
-  await expect(page.locator(".app-desktop-topbar a[aria-label='Deep Notes, beranda']")).toHaveCount(0);
+  const topbarAlignment = await page.evaluate(() => {
+    const brand = document.querySelector(".app-desktop-topbar .app-wordmark-link")!.getBoundingClientRect();
+    const notification = document.querySelector(".app-desktop-topbar button[aria-label^='Buka notifikasi']")!.getBoundingClientRect();
+    const topbar = document.querySelector(".app-desktop-topbar")!;
+    return {
+      brandCenter: brand.top + brand.height / 2,
+      notificationCenter: notification.top + notification.height / 2,
+      borderBottomWidth: getComputedStyle(topbar).borderBottomWidth,
+    };
+  });
+  expect(Math.abs(topbarAlignment.brandCenter - topbarAlignment.notificationCenter)).toBeLessThan(2);
+  expect(topbarAlignment.borderBottomWidth).toBe("0px");
   await page.goto("/workspaces");
   await expect(page.getByRole("heading", { name: "Semua workspace" })).toBeVisible();
   await expect(page.locator(".workspace-list-card")).toHaveCount(1);

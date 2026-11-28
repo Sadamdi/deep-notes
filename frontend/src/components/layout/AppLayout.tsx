@@ -28,7 +28,6 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
-  const isFeedPage = ["/home", "/following", "/saved"].includes(location.pathname);
   const currentLink = mobileLinks.find((item) => location.pathname.startsWith(item.to))?.to ?? "/home";
 
   async function signOut() {
@@ -70,16 +69,16 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
       </aside>
 
       <div className="app-content-surface min-w-0">
-        <header className="app-desktop-topbar hidden h-16 items-center justify-between border-b px-7 lg:flex">
-          {!isFeedPage && <Link aria-label="Deep Notes, beranda" className="app-wordmark-link" to="/home">
+        <header className="app-desktop-topbar hidden h-16 items-center justify-between px-7 lg:flex">
+          <Link aria-label="Deep Notes, beranda" className="app-wordmark-link" to="/home">
             <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
-          </Link>}
-          <div className={`flex items-center gap-2 ${isFeedPage ? "ml-auto" : ""}`}>
+          </Link>
+          <div className="flex items-center gap-2">
             <Button asChild size="sm" variant="ghost"><Link aria-label="Teman belajar" title="Teman belajar" to="/friends"><Users aria-hidden="true" />Teman belajar</Link></Button>
             <NotificationTrigger onOpenChange={setNotificationsOpen} />
           </div>
         </header>
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-lg lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-background/90 px-4 backdrop-blur-lg lg:hidden">
           <Link aria-label="Deep Notes, beranda" className="app-wordmark-link app-wordmark-link--mobile" to="/home">
             <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
           </Link>

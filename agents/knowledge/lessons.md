@@ -86,3 +86,7 @@ When adapting Figma mascot motion, animate the isolated SVG head and bubble wrap
 ## [frontend] IntersectionObserver can be absent in embedded browser surfaces, so reveal effec
 IntersectionObserver can be absent in embedded browser surfaces, so reveal effects need a scroll/resize fallback and must show cards already in view immediately. Test both in-view and off-screen cards.
 (dicatat 2026-11-28)
+
+## [frontend] Use one responsive wordmark asset across page families and size it by placement
+Use one responsive wordmark asset across page families and size it by placement so its tagline remains decorative at compact header widths.
+(dicatat 2026-11-28)

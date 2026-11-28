@@ -15,8 +15,11 @@ export function RouteRecovery({ title, description, retry = false }: { title: st
   return (
     <main className="route-error-page">
       <section aria-labelledby="route-error-title" className="route-error-card">
+        <Link aria-label="Deep Notes — Study Together" className="route-error-brand" to="/">
+          <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
+        </Link>
         <div className="route-error-art"><BubiMascot animation="wave" className="h-36 w-auto sm:h-44" decorative emotion="senang" /></div>
-        <p className="route-error-code">Deep Notes</p>
+        <p className="route-error-code">Ruang belajar untuk kelompokmu</p>
         <h1 className="route-error-title" id="route-error-title">{title}</h1>
         <p className="route-error-copy">{description}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">

@@ -40,8 +40,8 @@ export function WorkspacePage() {
   }, [readySourceNotice]);
 
   if (notebook.isPending) return <LoadingState label="Membuka workspace…" />;
-  if (notebook.isError) return <ErrorState message={notebook.error instanceof ApiRequestError ? notebook.error.message : "Workspace belum berhasil dibuka."} onRetry={() => void notebook.refetch()} />;
-  if (sources.isError) return <ErrorState message={sources.error instanceof ApiRequestError ? sources.error.message : "Daftar sumber belum berhasil dimuat."} onRetry={() => void sources.refetch()} />;
+  if (notebook.isError) return <div className="space-y-4"><Button asChild variant="outline"><Link to="/workspaces"><ArrowLeft aria-hidden="true"/>Kembali ke workspace</Link></Button><ErrorState message={notebook.error instanceof ApiRequestError ? notebook.error.message : "Workspace belum berhasil dibuka."} onRetry={() => void notebook.refetch()} /></div>;
+  if (sources.isError) return <div className="space-y-4"><Button asChild variant="outline"><Link to="/workspaces"><ArrowLeft aria-hidden="true"/>Kembali ke daftar workspace</Link></Button><ErrorState message={sources.error instanceof ApiRequestError ? sources.error.message : "Daftar sumber belum berhasil dimuat."} onRetry={() => void sources.refetch()} /></div>;
   if (sources.isPending) return <LoadingState label="Memuat sumber workspace…" />;
 
   const currentNotebook = notebook.data;
@@ -54,7 +54,7 @@ export function WorkspacePage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <Link className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground" to="/workspaces"><ArrowLeft aria-hidden="true" className="size-3.5" />Workspace saya</Link>
-          <h1 className="mt-2 truncate text-2xl font-bold tracking-tight text-navy sm:text-3xl">{currentNotebook.title}</h1>
+          <h1 className="mt-2 max-w-3xl break-words text-2xl font-bold tracking-tight text-navy sm:text-3xl">{currentNotebook.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{currentNotebook.course || "Ruang belajar kelompok"} · {currentSources.length} sumber</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -69,17 +69,17 @@ export function WorkspacePage() {
         <p className="text-sm leading-6 text-navy"><span className="font-semibold">{readySourceNotice.title}</span> siap dibaca. Bubi bisa merujuk materi ini untuk jawaban dan kuis.</p>
       </div>}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(245px,0.72fr)_minmax(390px,1.35fr)_minmax(240px,0.78fr)]">
-        <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-5" aria-labelledby="workspace-sources-title">
+      <div className="workspace-learning-panels grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(245px,0.72fr)_minmax(390px,1.35fr)_minmax(240px,0.78fr)]">
+        <section className="workspace-learning-panel min-w-0 space-y-4 rounded-3xl border bg-card p-4 sm:p-5" aria-labelledby="workspace-sources-title" data-reveal-card>
           <div className="flex items-center justify-between gap-2"><h2 className="font-bold text-navy" id="workspace-sources-title">Sumber</h2><span className="text-xs text-muted-foreground">{currentSources.length}/40</span></div>
           <SourceUploader canUpload={canUpload} notebookId={notebookId} />
           <SourceList canDeleteSource={(source) => currentNotebook.role === "owner" || source.uploadedBy === currentUser.data?.id} notebookId={notebookId} onSelect={(source) => setSelectedSourceId(source.id)} selectedId={selectedSource?.id} sources={currentSources} />
           {selectedSource?.status === "ready" && <Button asChild className="w-full" variant="outline"><Link to={`/workspaces/${notebookId}/sources/${selectedSource.id}/map`}><Network aria-hidden="true"/>Peta konsep sumber ini</Link></Button>}
         </section>
-        <section className="min-w-0 rounded-3xl border bg-card p-4 sm:p-6" aria-label="Panel belajar">
+        <section className="workspace-learning-panel min-w-0 rounded-3xl border bg-card p-4 sm:p-6" aria-label="Panel belajar" data-reveal-card>
           <AskPanel notebookId={notebookId} onCitationSelect={setCitation} sources={currentSources} />
         </section>
-        {citation ? <CitationPreviewPanel citation={citation} notebookId={notebookId} /> : <SourcePreviewPanel notebookId={notebookId} source={selectedSource} />}
+        <div className="workspace-learning-panel min-w-0" data-reveal-card>{citation ? <CitationPreviewPanel citation={citation} notebookId={notebookId} /> : <SourcePreviewPanel notebookId={notebookId} source={selectedSource} />}</div>
       </div>
     </div>
   );

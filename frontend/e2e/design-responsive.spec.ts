@@ -53,6 +53,7 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
     await page.goto("/");
+    await expect(page.locator(".brand-wordmark-image:visible").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Pahami materi kuliah bareng Bubi." })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Akun" }).getByRole("link", { name: "Mulai belajar" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Masuk" })).toHaveAttribute("href", "/login");
@@ -64,6 +65,7 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/login");
+    await expect(page.locator(".brand-wordmark-image:visible").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
     await expect(page.locator(".auth-art-panel")).toBeHidden();
     await expect(page.locator(".auth-mobile-bubble--one")).toHaveCSS("animation-name", "auth-bubble-drift");
@@ -81,7 +83,7 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
   }
 
   authenticated = false;
-  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.setViewportSize({ width: 1440, height: 1024 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   await expect(page.locator(".landing-bubi")).toBeVisible();
@@ -181,7 +183,7 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await expect(mobileMenu.getByRole("link", { name: "Teman belajar" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(mobileMenu).toBeHidden();
-    await expect(page.getByText("Lanjutkan belajar", { exact: true })).toBeVisible();
+    await expect(page.getByText("Lanjutkan Belajar", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Streak belajar 3 hari" })).toBeVisible();
     await expect(page.locator(".streak-card__mascot img")).toHaveAttribute("src", "/assets/streak-1-bubi.svg");
     await expect(page.locator(".streak-card__number")).toHaveText("3");
@@ -190,16 +192,60 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await expectNoHorizontalOverflow(page);
   }
 
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.goto("/home");
+  const homeBrand = page.locator(".home-brand-row");
+  const resumeCard = page.locator(".home-resume-card");
+  await expect(homeBrand).toBeVisible();
+  await expect(resumeCard).toBeVisible();
+  await expect.poll(() => homeBrand.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
+  const homeHeaderLayout = await page.evaluate(() => ({
+    brandTop: document.querySelector(".home-brand-row")!.getBoundingClientRect().top,
+    resumeTop: document.querySelector(".home-resume-card")!.getBoundingClientRect().top,
+    actionsTop: document.querySelector(".home-feed-actions")!.getBoundingClientRect().top,
+  }));
+  expect(Math.abs(homeHeaderLayout.brandTop - homeHeaderLayout.resumeTop)).toBeLessThan(2);
+  expect(homeHeaderLayout.actionsTop).toBeGreaterThan(homeHeaderLayout.brandTop);
+  await expect(page.locator(".app-desktop-topbar a[aria-label='Deep Notes, beranda']")).toHaveCount(0);
+  await page.goto("/workspaces");
+  await expect(page.getByRole("heading", { name: "Semua workspace" })).toBeVisible();
+  await expect(page.locator(".workspace-list-card")).toHaveCount(1);
+  await expect(page.locator(".workspace-cover__label")).toContainText("Informatika");
+  await expect(page.locator(".workspace-list-card")).toContainText("owner");
+  await expectNoHorizontalOverflow(page);
+
+  await page.goto(`/workspaces/${notebookId}`);
+  await expect(page.locator(".workspace-learning-panel")).toHaveCount(3);
+  const desktopColumns = await page.locator(".workspace-learning-panels").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(desktopColumns).toBe(3);
+
   hasNotebook = false;
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto("/home");
   await expect(page.getByRole("link", { name: "Buat workspace" })).toHaveAttribute("href", "/workspaces/new");
   notebookRequestFails = true;
-  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.setViewportSize({ width: 1440, height: 1024 });
   await page.goto("/home");
   await expect(page.locator(".desktop-icon-rail")).toHaveCSS("width", "96px");
-  await expect(page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Teman belajar" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Teman belajar" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Teman belajar" })).toHaveAttribute("title", "Teman belajar");
+  const routeColors = [
+    { path: "/home", key: "home", color: "rgb(37, 183, 167)" },
+    { path: "/discover", key: "discover", color: "rgb(188, 235, 220)" },
+    { path: "/workspaces", key: "workspace", color: "rgb(167, 150, 242)" },
+    { path: "/game", key: "game", color: "rgb(255, 209, 102)" },
+    { path: "/studio", key: "studio", color: "rgb(255, 116, 104)" },
+    { path: "/profile", key: "profile", color: "rgb(188, 235, 220)" },
+  ];
+  for (const route of routeColors) {
+    await page.goto(route.path);
+    const activeLink = page.locator(`.desktop-icon-rail [data-nav-key="${route.key}"]`);
+    await expect(activeLink).toHaveClass(/icon-rail-link-active/);
+    await expect(activeLink.locator("img")).toHaveAttribute("src", `/assets/navbar/${route.key}-active.svg`);
+    await expect.poll(() => activeLink.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(route.color);
+  }
+  await page.goto("/home");
+  await expect(page.getByRole("link", { name: "Teman belajar" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace belum termuat" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto("/home");
@@ -257,7 +303,7 @@ test("home composer sends one post and Discover filters server results", async (
     await expectNoHorizontalOverflow(page);
   }
 
-  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.setViewportSize({ width: 1440, height: 1024 });
   await page.goto("/home");
   await page.getByRole("button", { name: "Tulis unggahan" }).click();
   await page.getByLabel("Bagikan hal yang kamu pelajari").fill("Hari ini saya memahami lapisan OSI.");

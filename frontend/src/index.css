@@ -817,3 +817,11 @@
     transition: none;
   }
 }
+
+/* Wordmark drawn as a mask, so it follows the theme's text colour. Ratio matches deep-notes-logo.svg. */
+.brand-logo {
+  display: block;
+  aspect-ratio: 1766 / 428;
+  background-color: currentcolor;
+  mask: url("/assets/deep-notes-logo.svg") center / contain no-repeat;
+}

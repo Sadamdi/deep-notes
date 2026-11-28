@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AppDialog } from "@/components/shared/AppDialog";
 import { useLogout } from "@/features/auth/useAuth";
 import { NotificationCenter, NotificationTrigger } from "@/components/layout/NotificationCenter";
+import { BrandLogo } from "../shared/BrandLogo";
 
 const primaryLinks = [
   { to: "/home", label: "Beranda", icon: Home },
@@ -43,9 +44,8 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   return (
     <div className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card px-3 py-5 lg:flex">
-        <Link aria-label="Deep Notes, beranda" className="mb-8 flex items-center gap-3 px-2" to="/home">
-          <img alt="" className="size-7" src="/assets/brand-deep-notes-mark.svg" />
-          <span className="text-lg font-bold tracking-tight text-navy">Deep Notes</span>
+        <Link aria-label="Deep Notes, beranda" className="mb-8 flex items-center px-2 text-navy" to="/home">
+          <BrandLogo className="h-9" />
         </Link>
         <nav aria-label="Navigasi utama" className="space-y-1">
           {primaryLinks.map(({ to, label, icon: Icon }) => (
@@ -80,9 +80,8 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
       <div className="min-w-0">
         <header className="hidden h-16 items-center justify-between border-b bg-background/85 px-7 backdrop-blur-lg lg:flex"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ruang belajar</p><p className="text-sm font-bold text-navy">Halo, {user.name.split(" ")[0]}</p></div><NotificationTrigger onOpenChange={setNotificationsOpen}/></header>
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-lg lg:hidden">
-          <Link className="flex items-center gap-2 font-bold text-navy" to="/home">
-            <img alt="" className="size-6" src="/assets/brand-deep-notes-mark.svg" />
-            Deep Notes
+          <Link aria-label="Deep Notes" className="flex items-center text-navy" to="/home">
+            <BrandLogo className="h-8" />
           </Link>
           <div className="flex items-center gap-2"><NotificationTrigger onOpenChange={setNotificationsOpen}/><AppDialog
             description={`Masuk sebagai ${user.name}`}

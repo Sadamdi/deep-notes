@@ -42,43 +42,35 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card px-3 py-5 lg:flex">
-        <Link aria-label="Deep Notes, beranda" className="mb-8 flex items-center px-2 text-navy" to="/home">
-          <BrandLogo className="h-9" />
+    <div className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[96px_minmax(0,1fr)]">
+      <aside className="desktop-icon-rail sticky top-0 hidden h-dvh flex-col items-center px-4 py-5 lg:flex">
+        <Link aria-label="Deep Notes, beranda" className="grid size-12 place-items-center rounded-2xl" title="Deep Notes" to="/home">
+          <img alt="" className="size-11" src="/assets/favicon.svg" />
         </Link>
-        <nav aria-label="Navigasi utama" className="space-y-1">
+        <nav aria-label="Navigasi utama" className="my-auto flex flex-col items-center gap-2">
           {primaryLinks.map(({ to, label, icon: Icon }) => (
             <NavLink
-              className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : ""}`}
+              aria-label={label}
+              className={({ isActive }) => `icon-rail-link group ${isActive ? "icon-rail-link-active" : ""}`}
               key={to}
               to={to}
+              title={label}
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span>{label}</span>
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              <span aria-hidden="true" className="icon-rail-tooltip">{label}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto space-y-4">
-          <div className="rounded-2xl bg-secondary p-4">
-            <img alt="Bubi, teman belajar" className="mx-auto h-24 w-auto" src="/assets/bubi-idle.svg" />
-            <p className="mt-2 text-center text-xs font-semibold leading-5 text-navy">Belajar bersama dari sumber kelompokmu.</p>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl bg-muted/70 p-3">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-teal text-sm font-bold text-white">{initials(user.name)}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.course || "Mahasiswa"}</p>
-            </div>
-            <Button aria-label="Keluar" disabled={logout.isPending} onClick={() => void signOut()} size="icon-sm" variant="ghost">
-              <LogOut aria-hidden="true" />
-            </Button>
-          </div>
+        <div className="flex flex-col items-center gap-3">
+          <Link aria-label={`Profil ${user.name}`} className="grid size-10 place-items-center rounded-full bg-teal text-sm font-bold text-white ring-2 ring-white" title={user.name} to="/profile">{initials(user.name)}</Link>
+          <Button aria-label="Keluar" className="text-white hover:bg-white/15 hover:text-white" disabled={logout.isPending} onClick={() => void signOut()} size="icon" title="Keluar" variant="ghost">
+            <LogOut aria-hidden="true" />
+          </Button>
         </div>
       </aside>
 
-      <div className="min-w-0">
-        <header className="hidden h-16 items-center justify-between border-b bg-background/85 px-7 backdrop-blur-lg lg:flex"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ruang belajar</p><p className="text-sm font-bold text-navy">Halo, {user.name.split(" ")[0]}</p></div><NotificationTrigger onOpenChange={setNotificationsOpen}/></header>
+      <div className="app-content-surface min-w-0">
+        <header className="hidden h-16 items-center justify-between border-b bg-background px-7 lg:flex"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ruang belajar</p><p className="text-sm font-bold text-navy">Halo, {user.name.split(" ")[0]}</p></div><NotificationTrigger onOpenChange={setNotificationsOpen}/></header>
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-lg lg:hidden">
           <Link aria-label="Deep Notes" className="flex items-center text-navy" to="/home">
             <BrandLogo className="h-8" />

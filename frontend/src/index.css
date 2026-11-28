@@ -612,8 +612,7 @@
 .auth-art-orb-small,
 .auth-art-orb-edge,
 .auth-art-orb-top,
-.auth-art-left-wave,
-.auth-art-right-wave {
+.auth-art-arm {
   position: absolute;
   max-width: none;
 }
@@ -638,42 +637,46 @@
   left: 387px;
 }
 
-.auth-art-left-wave {
+.auth-art-arm {
+  width: 211.642px;
+  pointer-events: none;
+  transform-origin: 45% 96%;
+}
+
+.auth-art-arm--left {
   top: 123px;
-  left: -65px;
-  transform: rotate(180deg) scaleY(-1);
+  left: -57px;
+  transform-origin: 55% 96%;
+  --arm-offset: 24px;
+  --arm-angle: 11deg;
 }
 
-.auth-art-right-wave {
+.auth-art-arm--left img {
+  transform: scaleX(-1);
+}
+
+.auth-art-arm--right {
   top: 491px;
-  left: 556px;
+  left: 557px;
+  --arm-offset: -24px;
+  --arm-angle: -11deg;
+  animation-delay: 100ms;
 }
 
-.auth-bubi-desktop {
-  position: absolute;
-  z-index: 3;
-  right: 10%;
-  bottom: 7%;
-  display: block;
-  animation: bubi-card-emerge 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+@media (prefers-reduced-motion: no-preference) {
+  .auth-art-arm {
+    animation-name: auth-arm-greet;
+    animation-duration: 900ms;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+  }
 }
 
-.auth-bubi-desktop .bubi-mascot-art {
-  height: 240px;
-  width: auto;
-}
-
-.auth-bubi-mobile {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  height: 3.5rem;
-  justify-content: flex-end;
-}
-
-.auth-bubi-mobile .bubi-mascot-motion {
-  transform: translateY(-0.9rem);
-  animation: bubi-card-emerge 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+@keyframes auth-arm-greet {
+  0% { transform: translateX(var(--arm-offset)) rotate(var(--arm-angle)); }
+  48% { transform: rotate(calc(var(--arm-angle) * -0.46)); }
+  74% { transform: rotate(calc(var(--arm-angle) * 0.22)); }
+  100% { transform: none; }
 }
 
 .landing-hero {
@@ -682,35 +685,21 @@
 
 .landing-bubi {
   position: absolute;
-  z-index: 1;
-  right: 4%;
-  bottom: -4rem;
-  height: 31rem;
-  width: auto;
-  animation: bubi-card-emerge 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  top: 0;
+  left: 50%;
+  width: 76%;
+  max-width: none;
+  transform: translate(-50%, -12.3%) rotate(-90deg);
 }
 
-.landing-mobile-bubi {
-  opacity: 0.9;
-  transform: translate(0.5rem, 0.5rem);
+.streak-card__art {
+  container-type: inline-size;
 }
 
-.landing-mobile-bubi .bubi-mascot-art {
-  animation: bubi-card-emerge 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes bubi-card-emerge {
-  from { opacity: 0; transform: translateY(5rem); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-bubi-desktop,
-  .auth-bubi-mobile .bubi-mascot-motion,
-  .landing-bubi,
-  .landing-mobile-bubi .bubi-mascot-art {
-    animation: none;
-  }
+.streak-card__number {
+  font-size: 21cqw;
+  -webkit-text-stroke: 0.035em white;
+  paint-order: stroke fill;
 }
 
 .auth-field-control {

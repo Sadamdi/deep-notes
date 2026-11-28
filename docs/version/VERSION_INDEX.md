@@ -5,6 +5,11 @@ Every task gets an entry: a `Plan` before code, `Released` after it is merged an
 
 | Version | Date | Type | Title | Status | File |
 |---|---|---|---|---|---|
+| v0.0.26 | 2026-11-28 | UI / Accessibility | Add shared page motion and branded error recovery | In Progress | [v20261128-page-motion-error-refresh.md](v20261128-page-motion-error-refresh.md) |
+| v0.0.25 | 2026-11-28 | UI / Accessibility | Polish landing, Home, Discover, and Bubi motion | In Progress | [v20261128-home-discover-motion-polish.md](v20261128-home-discover-motion-polish.md) |
+| v0.0.24 | 2026-11-28 | Fix / UI | Correct Bubi artwork and animate the auth arms | In Progress | [v20261128-bubi-artwork-correction.md](v20261128-bubi-artwork-correction.md) |
+| v0.0.23 | 2026-11-28 | Feature / UI | Responsive workspace, auth, and home refresh | In Progress | [v20261128-mobile-auth-home-refresh.md](v20261128-mobile-auth-home-refresh.md) |
+| v0.0.22 | 2026-11-28 | Fix | Restore backend release after staging failure | In Progress | [v20261128-server-update-rollback.md](v20261128-server-update-rollback.md) |
 | v0.0.21 | 2026-11-28 | Fix | Findings from live browser testing | In Progress | [v20261128-live-qa-fixes.md](v20261128-live-qa-fixes.md) |
 | v0.0.20 | 2026-11-27 | Config | Automatic backend updates on the demo server | In Progress | [v20261127-auto-deploy.md](v20261127-auto-deploy.md) |
 | v0.0.19 | 2026-11-27 | Fix | Render inline code in quizzes | In Progress | [v20261127-quiz-inline-code.md](v20261127-quiz-inline-code.md) |

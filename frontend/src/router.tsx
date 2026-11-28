@@ -2,6 +2,9 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "re
 import { createBrowserRouter, redirect } from "react-router";
 import { ProtectedLayout } from "@/components/layout/ProtectedLayout";
 import { LoadingState } from "@/components/shared/PageStates";
+import { NotFoundPage, RouteErrorPage } from "@/components/shared/RouteErrorPage";
+import { RouteErrorBoundary } from "@/components/shared/RouteErrorBoundary";
+import { PageMotion } from "@/components/shared/PageMotion";
 
 const LandingPage = lazy(() => import("@/pages/LandingPage").then((module) => ({ default: module.LandingPage })));
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((module) => ({ default: module.LoginPage })));
@@ -33,7 +36,7 @@ const WorkspaceClassPage = lazy(() => import("@/pages/WorkspaceClassPage").then(
 const WorkspaceVisualizationPage = lazy(() => import("@/pages/WorkspaceVisualizationPage").then((module) => ({ default: module.WorkspaceVisualizationPage })));
 
 function screen(Page: LazyExoticComponent<ComponentType>) {
-  return <Suspense fallback={<main className="page-frame py-10"><LoadingState label="Menyiapkan halaman…"/></main>}><Page/></Suspense>;
+  return <RouteErrorBoundary><PageMotion><Suspense fallback={<main className="page-frame py-10"><LoadingState label="Menyiapkan halaman…"/></main>}><Page/></Suspense></PageMotion></RouteErrorBoundary>;
 }
 
 export const router = createBrowserRouter([
@@ -43,6 +46,7 @@ export const router = createBrowserRouter([
   { path: "/recover", element: screen(RecoveryPage) },
   {
     element: <ProtectedLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: "/home", element: screen(FeedPage) },
       { path: "/following", element: screen(FeedPage) },
@@ -78,5 +82,5 @@ export const router = createBrowserRouter([
       { path: "/join/:token", element: screen(JoinWorkspacePage) },
     ],
   },
-  { path: "*", element: screen(LandingPage) },
+  { path: "*", element: <NotFoundPage /> },
 ]);

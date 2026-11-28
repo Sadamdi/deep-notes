@@ -66,3 +66,23 @@ Versi scoring item pasangan harus tersimpan di ronde agar soal baru mendapat poi
 ## [frontend] Quiz content from AI may use Markdown code spans; render those spans semanticall
 Quiz content from AI may use Markdown code spans; render those spans semantically so programming terms stay readable without exposing delimiters.
 (dicatat 2026-11-27)
+
+## [deploy] Protect release replacement behind one rollback path because set -e can exit bef
+Protect release replacement behind one rollback path because set -e can exit before an unguarded rollback branch; keep a fault-injection check for copy failures.
+(dicatat 2026-11-28)
+
+## [frontend] At phone widths, a feed card's intrinsic minimum can widen the whole page even w
+At phone widths, a feed card's intrinsic minimum can widen the whole page even when controls use w-full; set min-w-0 on grid children and verify document.scrollWidth at 320px.
+(dicatat 2026-11-28)
+
+## [frontend] Inspect the SVG root and vector layer before animating an illustration
+Inspect the SVG root and vector layer before animating an illustration. A file name can point to an unrelated export, and mirroring belongs on the asset so animation does not override it.
+(dicatat 2026-11-28)
+
+## [frontend] When adapting Figma mascot motion, animate the isolated SVG head and bubble wrap
+When adapting Figma mascot motion, animate the isolated SVG head and bubble wrappers so the arms keep their own anchors; verify the settled pose under reduced motion and check foreground contrast against the actual hero overlay.
+(dicatat 2026-11-28)
+
+## [frontend] IntersectionObserver can be absent in embedded browser surfaces, so reveal effec
+IntersectionObserver can be absent in embedded browser surfaces, so reveal effects need a scroll/resize fallback and must show cards already in view immediately. Test both in-view and off-screen cards.
+(dicatat 2026-11-28)

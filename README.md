@@ -162,4 +162,4 @@ Dokumentasi API interaktif: buka `http://localhost:4000/api/docs` (Swagger UI) a
 ## 👥 Tim
 
 Aku Nak Menang Hackathon: Sulthan Adam Rahmadi (ketua, backend), Maulvi Ilmullah Faturrahman Al Afghani, Alya Nugrahanti, Ulinnuha Mahbubi.
-Penggunaan AI: **Gemini API** (cadangan Qwen 3.8 Flash lewat proxy) untuk fitur produk, dan **Claude Code** untuk membantu menulis kode, tes, dokumentasi, pengujian, draf proposal, dan video tim. Tim meninjau dan bertanggung jawab atas seluruh hasil. Rincian: [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md).
+Penggunaan AI: **Gemini API** (cadangan Qwen 3.8 Flash lewat proxy) untuk fitur produk, dan **Claude Code** untuk membantu menulis kode, tes, dokumentasi, pengujian, draf proposal, video tim, dan draf logo tulisan (dari ide dan referensi tim). Narasi video tim memakai suara sintetis **Gemini text-to-speech**. Tim meninjau dan bertanggung jawab atas seluruh hasil. Rincian: [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md).

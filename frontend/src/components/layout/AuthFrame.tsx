@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Brand } from "@/components/shared/Brand";
+import { BrandLogo } from "../shared/BrandLogo";
 
 function AuthArtwork() {
   return (
@@ -15,7 +16,7 @@ function AuthArtwork() {
         <img className="auth-art-orb-small" src="/assets/auth-orb-small.svg" alt="" />
         <img className="auth-art-orb-edge" src="/assets/auth-orb-edge.svg" alt="" />
         <img className="auth-art-orb-top" src="/assets/auth-orb-top.svg" alt="" />
-        <Link className="auth-art-wordmark" to="/">Deep Notes</Link>
+        <Link aria-label="Deep Notes" className="auth-art-wordmark" to="/"><BrandLogo className="h-14" /></Link>
       </div>
       <div className="auth-art-arm auth-art-arm--left">
         <img src="/assets/auth-wave-left-edge.svg" alt="" />

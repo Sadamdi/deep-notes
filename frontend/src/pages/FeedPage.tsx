@@ -70,9 +70,6 @@ export function FeedPage() {
       <h1 className="sr-only">Beranda</h1>
       <div className="home-feed-layout grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="home-feed-column min-w-0 space-y-4">
-          <div className="home-brand-row hidden items-center gap-2.5 lg:flex">
-            <img alt="Deep Notes — Study Together" className="brand-wordmark-image brand-wordmark-image--home" src="/assets/brand-wordmark-study-together.png" />
-          </div>
           <div className="home-feed-actions flex flex-wrap items-center gap-2" aria-label="Aksi beranda">
             <Button asChild className="home-following-action" variant="secondary"><Link to="/following"><Users aria-hidden="true"/>Mengikuti</Link></Button>
             <Button aria-controls="feed-post-composer" aria-expanded={composerOpen} onClick={() => setComposerOpen((open) => !open)}><PenLine aria-hidden="true" />{composerOpen ? "Tutup formulir" : "Tulis unggahan"}</Button>

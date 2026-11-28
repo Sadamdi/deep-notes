@@ -53,16 +53,20 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Deep Notes" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Mulai belajar" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pahami materi kuliah bareng Bubi." })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Akun" }).getByRole("link", { name: "Mulai belajar" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Masuk" })).toHaveAttribute("href", "/login");
-    await expect(page.locator(".landing-mobile-bubi")).toHaveAttribute("src", "/assets/bubi-idle.svg");
+    await expect(page.locator(".landing-bubi")).toHaveAttribute("src", "/assets/landing-bubi-face.svg");
+    await expect(page.locator(".landing-bubi-stage")).toHaveCSS("animation-name", "landing-head-rise");
+    await expect(page.locator(".landing-bubble-art").first()).toHaveCSS("animation-name", "landing-bubble-drift");
+    await expect(page.getByRole("heading", { name: "Kumpulkan bahan" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
     await expect(page.locator(".auth-art-panel")).toBeHidden();
+    await expect(page.locator(".auth-mobile-bubble--one")).toHaveCSS("animation-name", "auth-bubble-drift");
     await expectNoHorizontalOverflow(page);
 
     await page.goto("/register");
@@ -82,16 +86,39 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
   await page.goto("/");
   await expect(page.locator(".landing-bubi")).toBeVisible();
   await expect(page.locator(".landing-bubi")).toHaveAttribute("src", "/assets/landing-bubi-face.svg");
+  await expect(page.locator(".landing-bubi-stage")).toHaveCSS("animation-name", "landing-head-rise");
+  const heroColors = await page.evaluate(() => ({
+    headline: getComputedStyle(document.querySelector(".landing-hero h1")!).color,
+    overlay: getComputedStyle(document.querySelector(".landing-hero")!, "::before").backgroundImage,
+    cards: [...document.querySelectorAll(".landing-hero + section article")].map((card) => ({ color: getComputedStyle(card).color, background: getComputedStyle(card).backgroundColor })),
+  }));
+  expect(heroColors.headline).toBe("rgb(255, 255, 255)");
+  expect(heroColors.overlay).toContain("linear-gradient");
+  expect(heroColors.cards).toHaveLength(3);
   await expect.poll(() => page.locator(".landing-bubi").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   for (const path of ["/login", "/register"]) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto(path);
     const face = page.locator(".auth-art-wave");
+    const head = page.locator(".auth-art-head-rise");
+    const bubble = page.locator(".auth-art-orb-large");
     const leftArm = page.locator(".auth-art-arm--left");
     const rightArm = page.locator(".auth-art-arm--right");
     await expect(face).toBeVisible();
     await expect(page.locator(".bubi-mascot-art")).toHaveCount(0);
     await expect(face).toHaveCSS("animation-name", "none");
+    await expect(head).toHaveCSS("animation-name", "auth-head-rise");
+    await expect(bubble).toHaveCSS("animation-name", "auth-bubble-drift");
+    const headMotion = await head.evaluate((element) => {
+      const animation = element.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 320;
+      const rising = getComputedStyle(element).translate !== "none" && getComputedStyle(element).translate !== "0px 0px";
+      animation.currentTime = 1400;
+      const settled = animation.effect?.getComputedTiming().progress === 1;
+      return { rising, settled };
+    });
+    expect(headMotion).toEqual({ rising: true, settled: true });
     await expect(leftArm.locator("img")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
     expect((await leftArm.boundingBox())!.y).toBeLessThan((await rightArm.boundingBox())!.y);
     for (const arm of [leftArm, rightArm]) {
@@ -108,6 +135,8 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
       expect(transforms).toEqual({ waving: false, resting: true });
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(head).toHaveCSS("animation-name", "none");
+    await expect(bubble).toHaveCSS("animation-name", "none");
     await expect(leftArm).toHaveCSS("animation-name", "none");
     await expect(rightArm).toHaveCSS("animation-name", "none");
     await expectNoHorizontalOverflow(page);
@@ -146,6 +175,12 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await expectNoHorizontalOverflow(page);
 
     await page.goto("/home");
+    await expect(page.getByRole("navigation", { name: "Navigasi bawah" })).toBeVisible();
+    await page.getByRole("button", { name: "Buka menu" }).click();
+    const mobileMenu = page.getByRole("navigation", { name: "Navigasi seluler" });
+    await expect(mobileMenu.getByRole("link", { name: "Teman belajar" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(mobileMenu).toBeHidden();
     await expect(page.getByText("Lanjutkan belajar", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Streak belajar 3 hari" })).toBeVisible();
     await expect(page.locator(".streak-card__mascot img")).toHaveAttribute("src", "/assets/streak-1-bubi.svg");
@@ -160,10 +195,76 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
   await page.goto("/home");
   await expect(page.getByRole("link", { name: "Buat workspace" })).toHaveAttribute("href", "/workspaces/new");
   notebookRequestFails = true;
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/home");
+  await expect(page.locator(".desktop-icon-rail")).toHaveCSS("width", "96px");
+  await expect(page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Teman belajar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Teman belajar" })).toHaveAttribute("title", "Teman belajar");
+  await expect(page.getByRole("heading", { name: "Workspace belum termuat" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 850 });
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "Workspace belum termuat" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Coba lagi" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Buat workspace" })).toHaveCount(0);
+});
+
+test("home composer sends one post and Discover filters server results", async ({ page }) => {
+  const user = { id: userId, email: "maul@example.com", name: "Maul", course: "Informatika", lookingForPartners: false };
+  const postInput: { body?: string } = {};
+  const publicNotebooks = [
+    { id: "b6af03ec-040e-4778-9214-69c6dd2edddb", title: "Kalkulus 1", course: "Matematika", description: "Kumpulan materi limit dan turunan.", category: "Matematika", visibility: "public", ownerId: userId, createdAt: "2026-11-28T00:00:00.000Z", memberCount: 9, sourceCount: 5, isMember: true },
+    { id: notebookId, title: "Jaringan Komputer", course: "Informatika", description: "Belajar OSI, topologi, dan subnetting.", category: "Informatika", visibility: "public", ownerId: userId, createdAt: "2026-11-28T00:00:00.000Z", memberCount: 4, sourceCount: 12, isMember: false },
+    ...Array.from({ length: 10 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, title: `Topik Uji ${index + 1}`, course: "Informatika", description: "Workspace untuk menguji kartu di bawah fold.", category: "Informatika", visibility: "public", ownerId: userId, createdAt: "2026-11-28T00:00:00.000Z", memberCount: 2, sourceCount: 3, isMember: false })),
+  ];
+
+  await page.route("**/api/v1/**", async (route: Route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/v1/auth/me") return route.fulfill(envelope(user));
+    if (pathname === "/api/v1/me/notifications") return route.fulfill(envelope({ items: [], unreadCount: 0 }));
+    if (pathname === "/api/v1/me/stats") return route.fulfill(envelope({ points: 0, streak: 2, bestStreak: 2, lastPlayDate: "2026-11-28", sessionsPlayed: 1, playedToday: true, badges: [], allBadges: [] }));
+    if (pathname === "/api/v1/notebooks") return route.fulfill(envelope([{ id: notebookId, title: "Jaringan Komputer", course: "Informatika", description: "Belajar bersama", category: "Informatika", visibility: "private", ownerId: userId, role: "owner", createdAt: "2026-11-28T00:00:00.000Z" }]));
+    if (pathname === "/api/v1/notebooks/d1c7d4c7-cb6c-4bd3-a775-1d72c0107c71/sessions") return route.fulfill(envelope([]));
+    if (pathname === "/api/v1/feed" && request.method() === "GET") return route.fulfill(envelope({ posts: [], nextBefore: null }));
+    if (pathname === "/api/v1/posts" && request.method() === "POST") {
+      postInput.body = request.postDataJSON().body;
+      return route.fulfill(envelope({ id: "f7b0ad4f-0309-43f8-bd34-62c3e78e9087" }));
+    }
+    if (pathname === "/api/v1/public/notebooks") return route.fulfill(envelope(publicNotebooks));
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, error: { code: "NOT_FOUND", message: `Feed/discover fixture: ${request.method()} ${pathname}` } }) });
+  });
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/discover");
+    await expect(page.getByRole("heading", { name: "Jelajah Workspace" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Buat workspace" })).toHaveAttribute("href", "/workspaces/new");
+    await expect(page.getByRole("heading", { name: "Jaringan Komputer" })).toBeVisible();
+    await page.keyboard.press("/");
+    await expect(page.getByRole("textbox", { name: "Cari workspace" })).toBeFocused();
+    await page.getByRole("combobox", { name: "Urutkan workspace" }).selectOption("title");
+    const sortedTitles = await page.locator(".discover-workspace-card h2").allTextContents();
+    expect(sortedTitles.slice(0, 2)).toEqual(["Jaringan Komputer", "Kalkulus 1"]);
+    const lastCard = page.locator(".discover-workspace-card").last();
+    await expect(lastCard).toHaveAttribute("data-scroll-reveal", "waiting");
+    await lastCard.scrollIntoViewIfNeeded();
+    await expect(lastCard).toHaveAttribute("data-scroll-reveal", "visible");
+    await page.locator(".discover-workspace-card").first().scrollIntoViewIfNeeded();
+    await expect(page.locator(".discover-workspace-card").first()).toHaveAttribute("data-scroll-reveal", "visible");
+    await page.getByRole("group", { name: "Filter topik" }).getByRole("button", { name: "Matematika" }).click();
+    await expect(page.getByRole("heading", { name: "Kalkulus 1" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Jaringan Komputer" })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Tulis unggahan" }).click();
+  await page.getByLabel("Bagikan hal yang kamu pelajari").fill("Hari ini saya memahami lapisan OSI.");
+  await page.getByRole("button", { name: "Bagikan unggahan" }).click();
+  await expect.poll(() => postInput.body).toBe("Hari ini saya memahami lapisan OSI.");
+  await expect(page.getByRole("button", { name: "Tutup formulir", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expectNoHorizontalOverflow(page);
 });
 
 test("login, registration, and password recovery submit the expected server requests", async ({ page }) => {
@@ -215,4 +316,24 @@ test("login, registration, and password recovery submit the expected server requ
   await page.getByRole("button", { name: "Simpan kata sandi baru" }).click();
   await expect(page.getByRole("status")).toContainText("Kata sandi berhasil diubah");
   expect(submitted["/api/v1/auth/password-reset/confirm"]).toEqual({ token: "token-uji", newPassword: "password-baru-123" });
+});
+
+test("unknown routes show a branded recovery page and respect reduced motion", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ success: false, error: { code: "UNAUTHORIZED", message: "Silakan masuk." } }) }));
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/route-yang-tidak-ada");
+    await expect(page.getByRole("heading", { name: "Halaman tidak ditemukan" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Kembali" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ke beranda" })).toHaveAttribute("href", "/");
+    await expect(page.locator('[data-bubi-artwork="senang"]')).toBeVisible();
+    await expect(page.locator('[data-motion="wave"] .bubi-part--arm-right')).toHaveCSS("animation-name", "bubi-wave");
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator('[data-motion="wave"] .bubi-part--arm-right')).toHaveCSS("animation-name", "none");
+  await page.getByRole("link", { name: "Ke beranda" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

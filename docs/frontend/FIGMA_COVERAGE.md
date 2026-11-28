@@ -50,7 +50,7 @@ The root page context is node `174:135`. Desktop and mobile Figma variants share
 ## Responsive and interaction verification
 
 - Local Playwright responsive checks cover landing, sign-in, sign-up, workspace creation preview, workspace tab navigation, and Home destinations at 320 px and 390 px; reduced-motion behavior is also checked. API responses are fixtures, and no account mutations occur.
-- Sign In was visually opened in the local browser at desktop size to check that Bubi stays inside the illustration panel. Mobile layout checks measure overflow and content placement; they are not screenshot comparisons against every Figma frame.
+- Desktop sign-in and sign-up reuse the face and the two outlined edge-arm layers from the Design Lagi frames. The left SVG is mirrored around its resting placement. The motion check verifies that each arm moves and the face stays fixed. Mobile authentication follows the dedicated form-only frames.
 - Frontend lint, type checks, unit tests, and builds are recorded in the current version entry. Authentication submissions and SMTP delivery were not exercised in this design change.
 
 Backend/API gaps are enumerated in [API_HANDOFF.md](API_HANDOFF.md).

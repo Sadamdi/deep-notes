@@ -36,12 +36,12 @@ export function StreakCard() {
   return (
     <section aria-label={`Streak belajar ${days} hari`} className="overflow-hidden rounded-3xl border bg-card p-4 sm:p-5" data-celebrating={celebrating ? "true" : undefined}>
       <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Flame aria-hidden="true" className="size-4 text-warning-foreground"/>Streak belajar</div>
-      <div className="streak-card__art relative mx-auto aspect-[4/3] w-full max-w-[340px] overflow-hidden rounded-[28px] border-4 border-white" style={{ background: tier?.background ?? "#bcebdc" }}>
+      <div className="streak-card__art relative mx-auto aspect-[12/7] w-full max-w-[340px] overflow-hidden rounded-[28px] border-4 border-white" style={{ background: tier?.background ?? "#bcebdc" }}>
         {tier ? <>
           <img alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" src={tier.backgroundArt}/>
-          <span className="streak-card__number absolute inset-x-0 top-[4%] z-10 text-center text-[clamp(3rem,12vw,6rem)] font-black leading-none drop-shadow-[0_4px_4px_rgba(0,0,0,0.25)]" style={{ color: tier.numberColor }}>{days}</span>
-          <span aria-hidden="true" className="streak-card__mascot absolute bottom-[-8%] left-1/2 h-[84%] w-[96%] -translate-x-1/2"><img alt="" className="h-full w-full object-contain" src={tier.mascot}/></span>
-        </> : <img alt="Bubi siap menemani streak belajar pertamamu" className="streak-card__mascot streak-card__mascot--solo absolute inset-0 h-full w-full object-contain" src="/assets/streak-0.svg"/>}
+          <span aria-hidden="true" className="streak-card__number absolute inset-x-0 top-[3%] z-10 text-center font-black leading-none drop-shadow-[0_4px_4px_rgba(0,0,0,0.25)]" style={{ color: tier.numberColor }}>{days}</span>
+          <span aria-hidden="true" className="streak-card__mascot absolute left-1/2 top-[43%] w-[90%] -translate-x-1/2"><img alt="" className="w-full" src={tier.mascot}/></span>
+        </> : <img alt="Bubi siap menemani streak belajar pertamamu" className="streak-card__mascot streak-card__mascot--solo absolute inset-0 h-full w-full object-cover" src="/assets/streak-0.svg"/>}
       </div>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="font-bold text-navy">{days} hari</p>

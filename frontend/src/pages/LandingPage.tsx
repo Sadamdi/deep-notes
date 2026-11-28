@@ -2,7 +2,6 @@ import { ArrowRight, BookOpenText, Brain, Upload } from "lucide-react";
 import { Link, Navigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/shared/Brand";
-import { BubiMascot } from "@/components/shared/BubiMascot";
 import { useAuthMe } from "@/features/auth/useAuth";
 
 const benefits = [
@@ -17,29 +16,53 @@ export function LandingPage() {
 
   return (
     <main className="min-h-dvh overflow-hidden bg-background">
-      <header className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-4 sm:px-8 lg:px-12">
+      <header className="px-5 py-5 lg:hidden">
         <Brand />
-        <div className="hidden items-center gap-2 sm:flex"><Button asChild variant="ghost"><Link to="/login">Masuk</Link></Button><Button asChild><Link to="/register">Mulai belajar<ArrowRight aria-hidden="true" /></Link></Button></div>
       </header>
-      <section className="landing-hero relative isolate overflow-hidden px-5 py-14 text-primary-foreground sm:px-8 sm:py-20 lg:px-12 lg:py-24">
-        <div className="relative mx-auto grid min-h-[520px] max-w-[1320px] items-center pb-40 sm:min-h-[560px] sm:pb-44 lg:min-h-[420px] lg:pb-0 lg:grid-cols-[1fr_0.95fr]">
-          <div className="relative z-10 max-w-2xl">
-            <p className="text-sm font-semibold tracking-wide text-primary-foreground/80">Ruang belajar untuk kelompokmu</p>
-            <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">Pahami materi kuliah <span className="text-secondary">bareng Bubi.</span></h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-primary-foreground/85 sm:text-lg">Unggah bahan kuliah, pelajari konsep langkah demi langkah, dan uji pemahamanmu lewat kuis dari sumber kelompok.</p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap"><Button asChild className="w-full bg-primary-foreground text-navy hover:bg-primary-foreground/90 sm:w-auto" size="lg"><Link to="/register">Mulai belajar<ArrowRight aria-hidden="true" /></Link></Button><Button asChild className="w-full border-primary-foreground/60 text-primary-foreground hover:bg-primary-foreground/10 sm:w-auto" size="lg" variant="outline"><Link to="/login">Saya sudah punya akun</Link></Button></div>
-          </div>
-          <div aria-hidden="true" className="pointer-events-none relative hidden h-full min-h-[420px] lg:block">
-            <div className="absolute -bottom-24 -right-20 size-[36rem] rounded-full bg-secondary/90" />
-            <BubiMascot animation="wave" animationKey="landing-hero" className="landing-bubi" decorative emotion="antusias" />
-          </div>
-          <div aria-hidden="true" className="landing-mobile-bubi pointer-events-none absolute bottom-0 right-0 lg:hidden"><BubiMascot animation="wave" animationKey="landing-mobile" className="h-28 w-auto sm:h-36" decorative emotion="antusias" /></div>
+      <section className="mx-auto max-w-lg px-5 pb-10 pt-2 lg:hidden">
+        <h1 className="text-[28px] font-bold text-navy">Deep Notes</h1>
+        <p className="mt-2 text-muted-foreground">Belajar bareng dari materi kuliah</p>
+        <div className="mt-7 flex items-start gap-2 rounded-xl bg-card p-3">
+          <p className="text-sm leading-5 text-navy">Unggah materi, tanya AI, dan berlatih bersama Bubi.</p>
+          <img alt="" className="landing-mobile-bubi -mb-7 h-16 w-auto shrink-0" src="/assets/bubi-idle.svg" />
+        </div>
+        <div className="mt-16 grid gap-2">
+          <Button asChild className="justify-start" size="lg"><Link to="/register">Mulai belajar</Link></Button>
+          <Button asChild className="justify-start bg-secondary text-navy hover:bg-secondary/80" size="lg"><Link to="/login">Masuk</Link></Button>
         </div>
       </section>
-      <section className="mx-auto grid max-w-[1440px] gap-4 px-5 py-8 sm:grid-cols-3 sm:px-8 sm:py-10 lg:px-12">
-        {benefits.map(({ icon: Icon, title, description }) => <article className="rounded-3xl border bg-card p-5 sm:p-6" key={title}><span className="grid size-11 place-items-center rounded-2xl bg-secondary text-primary"><Icon aria-hidden="true" className="size-5" /></span><h2 className="mt-4 font-bold text-navy">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p></article>)}
+      <section className="landing-hero relative isolate hidden min-h-[clamp(34rem,48.33vw,52rem)] items-center overflow-hidden px-[3.75%] py-24 text-white lg:flex">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute left-[48.5%] top-[32%] w-[55.5%]">
+            <img alt="" className="landing-bubi" fetchPriority="high" src="/assets/landing-bubi-face.svg" />
+          </div>
+          <img alt="" className="absolute right-[4.2%] top-[13.5%] w-[15%]" src="/assets/landing-bubbles.svg" />
+          <img alt="" className="absolute left-[84.9%] top-[17.5%] w-[3.5%]" src="/assets/landing-orb-small.svg" />
+          <img alt="" className="absolute -left-[3.25%] top-[9.8%] w-[11%]" src="/assets/landing-orb-edge.svg" />
+          <img alt="" className="absolute left-[49.3%] top-[42.5%] w-[8.2%]" src="/assets/landing-orb-face.svg" />
+          <img alt="" className="absolute left-[62.8%] top-[9.8%] w-[4.5%]" src="/assets/landing-orb-top.svg" />
+          <img alt="" className="absolute left-[-3.8%] top-[74%] w-[19.2%]" src="/assets/landing-orb-bottom.svg" />
+        </div>
+        <Button asChild className="absolute right-[3%] top-8 rounded-full bg-navy/75 px-8 text-white hover:bg-navy" size="lg">
+          <Link to="/login">Sign In</Link>
+        </Button>
+        <div className="relative w-[46%] max-w-3xl">
+          <h1 className="text-[clamp(2.5rem,4.4vw,5rem)] font-bold leading-none tracking-tight">Pahami materi kuliah <span className="block text-[#7cf6cf]">bareng Bubi.</span></h1>
+          <p className="mt-7 max-w-xl text-lg leading-7 text-white xl:text-xl">Unggah bahan kuliah, pelajari konsep langkah demi langkah, dan uji pemahamanmu lewat kuis.</p>
+          <Button asChild className="mt-8 rounded-full border border-white/40 bg-navy/60 text-white hover:bg-navy" size="lg">
+            <Link to="/register">Mulai belajar<ArrowRight aria-hidden="true" /></Link>
+          </Button>
+        </div>
       </section>
-      <footer className="border-t px-5 py-5 text-center text-xs text-muted-foreground">Deep Notes · Belajar bersama dari sumber kelompok.</footer>
+      <section className="hidden grid-cols-3 gap-7 px-[3.75%] py-12 lg:grid">
+        {benefits.map(({ icon: Icon, title, description }) => (
+          <article className="rounded-2xl border-4 border-white bg-[#25b7a7] p-5 text-navy" key={title}>
+            <Icon aria-hidden="true" className="size-5" />
+            <h2 className="mt-3 font-bold">{title}</h2>
+            <p className="mt-2 text-sm leading-6">{description}</p>
+          </article>
+        ))}
+      </section>
     </main>
   );
 }

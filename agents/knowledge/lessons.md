@@ -78,3 +78,11 @@ At phone widths, a feed card's intrinsic minimum can widen the whole page even w
 ## [frontend] Inspect the SVG root and vector layer before animating an illustration
 Inspect the SVG root and vector layer before animating an illustration. A file name can point to an unrelated export, and mirroring belongs on the asset so animation does not override it.
 (dicatat 2026-11-28)
+
+## [frontend] When adapting Figma mascot motion, animate the isolated SVG head and bubble wrap
+When adapting Figma mascot motion, animate the isolated SVG head and bubble wrappers so the arms keep their own anchors; verify the settled pose under reduced motion and check foreground contrast against the actual hero overlay.
+(dicatat 2026-11-28)
+
+## [frontend] IntersectionObserver can be absent in embedded browser surfaces, so reveal effec
+IntersectionObserver can be absent in embedded browser surfaces, so reveal effects need a scroll/resize fallback and must show cards already in view immediately. Test both in-view and off-screen cards.
+(dicatat 2026-11-28)

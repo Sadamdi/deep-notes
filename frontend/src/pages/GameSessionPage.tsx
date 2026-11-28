@@ -359,13 +359,30 @@ export function GameSessionPage() {
   </div>;
 
   if (!isParticipant) return <div className="mx-auto max-w-xl space-y-4"><ErrorState message="Sesi sudah berjalan. Gabung lewat ruang game workspace saat sesi masih menunggu pemain."/><Button asChild><Link to={`/game/${notebookId}`}>Kembali ke game</Link></Button></div>;
-  if (roundResult) return <div className="mx-auto max-w-4xl space-y-5"><PageTitle eyebrow={`Ronde ${roundResult.roundIndex + 1} dari ${session.roundCount}`} title={`${roundResult.correctCount} dari ${roundResult.total} benar`} description="Tinjau jawaban, nilai parsial, dan sumber sebelum lanjut."/><RoundResults notebookId={notebookId} result={roundResult} round={session.rounds.find((candidate) => candidate.index === roundResult.roundIndex)}/><div className="flex flex-wrap justify-end gap-3">{nextRoundIndex === undefined ? <Button aria-busy={finish.isPending} disabled={finish.isPending} onClick={() => finish.mutate()}>{finish.isPending ? <><BubiMascot {...REACTION_FOR_EVENT.waiting_for_ai} className="h-7 w-auto" decorative/>Menyiapkan hasil sesi…</> : <>Lihat hasil sesi<ArrowRight aria-hidden="true"/></>}</Button> : <Button onClick={() => { roundAnswer.reset(); setSubmitError(""); setRoundResult(null); setActiveRoundIndex(nextRoundIndex); }}>{`Lanjut ronde ${nextRoundIndex + 1}`}<ArrowRight aria-hidden="true"/></Button>}</div>{finish.isError && <ErrorState message={finish.error.message}/>}</div>;
+  if (roundResult) {
+    const partialCount = roundResult.results.filter((item) => !item.correct && item.fraction > 0).length;
+    const feedback = roundResult.correctCount === roundResult.total
+      ? "Semua jawaban tepat. Bubi ikut merayakan hasilmu."
+      : partialCount > 0
+        ? `${partialCount} jawaban mendapat nilai parsial. Periksa bagian yang masih bisa dilengkapi.`
+        : "Lihat pembahasan dan sumber untuk menemukan langkah berikutnya.";
+    return <div className="mx-auto max-w-4xl space-y-5">
+      <PageTitle eyebrow={`Ronde ${roundResult.roundIndex + 1} dari ${session.roundCount}`} title={`${roundResult.correctCount} dari ${roundResult.total} benar`} description="Tinjau jawaban, nilai parsial, dan sumber sebelum lanjut."/>
+      <section aria-label="Reaksi Bubi terhadap hasil ronde" className="flex flex-col items-center gap-3 rounded-3xl border border-secondary bg-secondary/50 p-5 text-center sm:flex-row sm:text-left">
+        <BubiMascot animation={roundResult.reaction.animation} animationKey={`${roundResult.roundIndex}:${roundResult.correctCount}`} className="h-24 w-auto shrink-0" decorative emotion={roundResult.reaction.emotion}/>
+        <p className="text-sm font-semibold leading-6 text-navy">{feedback}</p>
+      </section>
+      <RoundResults notebookId={notebookId} result={roundResult} round={session.rounds.find((candidate) => candidate.index === roundResult.roundIndex)}/>
+      <div className="flex flex-wrap justify-end gap-3">{nextRoundIndex === undefined ? <Button aria-busy={finish.isPending} disabled={finish.isPending} onClick={() => finish.mutate()}>{finish.isPending ? <><BubiMascot {...REACTION_FOR_EVENT.waiting_for_ai} className="h-7 w-auto" decorative/>Menyiapkan hasil sesi…</> : <>Lihat hasil sesi<ArrowRight aria-hidden="true"/></>}</Button> : <Button onClick={() => { roundAnswer.reset(); setSubmitError(""); setRoundResult(null); setActiveRoundIndex(nextRoundIndex); }}>{`Lanjut ronde ${nextRoundIndex + 1}`}<ArrowRight aria-hidden="true"/></Button>}</div>
+      {finish.isError && <ErrorState message={finish.error.message}/>}
+    </div>;
+  }
   if (!round) return <div className="mx-auto max-w-3xl space-y-4"><LoadingState label="Menyiapkan ronde berikutnya…"/><Button aria-busy={finish.isPending} onClick={() => finish.mutate()} disabled={finish.isPending}>{finish.isPending ? <BubiLoading label="Bubi sedang menyiapkan hasil…" variant="compact"/> : "Selesaikan sesi sekarang"}</Button>{finish.isError && <ErrorState message={finish.error.message}/>}</div>;
 
   if (!currentItem) return <LoadingState label="Menyiapkan soal ronde…"/>;
   const roundModeLabel = session.mode === "solo" ? "Latihan mandiri" : session.mode === "duel" ? "Duel" : "Kelompok";
   const sessionProgress = Math.min(100, ((completedRounds.length + (questionIndex + 1) / round.items.length) / session.roundCount) * 100);
-  return <div className={`mx-auto space-y-5 rounded-3xl bg-navy p-4 text-white sm:p-6 lg:p-8 ${session.mode === "solo" ? "max-w-4xl" : "max-w-6xl"}`}>
+  return <div className="mx-auto max-w-6xl space-y-5 rounded-3xl bg-navy p-4 text-white sm:p-6 lg:p-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/75 transition-colors hover:text-white" to={`/game/${notebookId}`}><ArrowLeft aria-hidden="true" className="size-4"/>Keluar dari ronde</Link>
       <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-white/85">
@@ -375,10 +392,10 @@ export function GameSessionPage() {
       </div>
     </header>
     <div aria-label={`Progres sesi ${Math.round(sessionProgress)} persen`} className="h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-mint transition-[width] duration-300" style={{ width: `${sessionProgress}%` }}/></div>
-    <div className={session.mode === "solo" ? "" : "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]"}>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <section className="min-w-0 rounded-3xl border border-white/20 bg-card p-4 text-foreground sm:p-7" aria-labelledby="game-question">
         <div className="flex items-center gap-3 rounded-2xl bg-secondary/55 p-3 sm:p-4">
-          <BubiMascot animationKey={`${round.index}:${roundAnswer.isPending ? "waiting" : "intro"}`} animation={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.animation : round.cue.introAnimation} className="h-14 w-auto shrink-0" decorative emotion={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.emotion : round.cue.introEmotion}/>
+          <BubiMascot animationKey={`${round.index}:${questionIndex}:mobile`} animation={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.animation : round.cue.introAnimation} className="h-14 w-auto shrink-0 lg:hidden" decorative emotion={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.emotion : round.cue.introEmotion} entering/>
           <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{gameNames[round.type]}{round.topic ? ` · ${round.topic}` : ""}</p><p className="mt-1 font-semibold leading-6 text-navy" aria-live="polite">{round.cue.intro}</p></div>
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
@@ -418,11 +435,19 @@ export function GameSessionPage() {
           </div>
         </footer>
       </section>
-      {session.mode !== "solo" && <aside className="rounded-3xl border border-white/20 bg-card p-4 text-foreground sm:p-5" aria-label="Papan skor langsung">
-        <div className="flex items-center gap-2"><Trophy aria-hidden="true" className="size-4 text-warning-foreground"/><h2 className="text-sm font-bold text-navy">Papan skor</h2></div>
-        <p className="mt-1 text-xs text-muted-foreground">Pembaruan dari sesi server</p>
-        <ol className="mt-4 space-y-2">{[...participants].sort((a, b) => b.score - a.score).map((player, index) => <li className={`flex items-center gap-3 rounded-xl p-3 ${player.userId === currentUser.data?.id ? "bg-secondary/70" : "bg-muted/60"}`} key={player.userId}><span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-navy">{index + 1}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{player.name}{player.userId === currentUser.data?.id ? " · kamu" : ""}</span><span className="text-xs text-muted-foreground">{player.roundsAnswered} ronde selesai</span></span><span className="text-sm font-bold text-navy">{player.score}</span></li>)}</ol>
-      </aside>}
+      <aside className={`relative ${session.mode === "solo" ? "hidden lg:flex" : "flex"} min-h-0 flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#123b49] p-4 lg:min-h-[540px]`} aria-label={session.mode === "solo" ? "Bubi menemani ronde" : "Bubi dan papan skor"}>
+        <div className="hidden items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.14em] text-white/65 lg:flex"><span>Bubi menemani</span><span className="rounded-full bg-white/10 px-2.5 py-1">{gameNames[round.type]}</span></div>
+        <div className="relative hidden min-h-72 flex-1 items-end justify-center overflow-hidden lg:flex">
+          <div aria-hidden="true" className="absolute bottom-3 left-1/2 size-56 -translate-x-1/2 rounded-full bg-teal/15"/>
+          <BubiMascot key={`${round.index}:${questionIndex}:desktop`} animationKey={`${round.index}:${questionIndex}:${roundAnswer.isPending ? "thinking" : "ready"}`} animation={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.animation : round.cue.introAnimation} className="relative z-10 h-64 w-auto" decorative emotion={roundAnswer.isPending ? REACTION_FOR_EVENT.waiting_for_ai.emotion : round.cue.introEmotion} entering/>
+        </div>
+        <p className="hidden rounded-2xl bg-white/10 p-3 text-sm leading-6 text-white/85 lg:block" aria-live="polite">{roundAnswer.isPending ? "Bubi sedang menilai jawabanmu…" : "Pilih jawaban yang paling sesuai dengan materi."}</p>
+        {session.mode !== "solo" && <div className="mt-4 rounded-2xl bg-white p-4 text-foreground lg:mt-auto" aria-label="Papan skor langsung">
+          <div className="flex items-center gap-2"><Trophy aria-hidden="true" className="size-4 text-warning-foreground"/><h2 className="text-sm font-bold text-navy">Papan skor</h2></div>
+          <p className="mt-1 text-xs text-muted-foreground">Pembaruan dari sesi server</p>
+          <ol className="mt-3 max-h-48 space-y-2 overflow-y-auto">{[...participants].sort((a, b) => b.score - a.score).map((player, index) => <li className={`flex items-center gap-2 rounded-xl p-2 ${player.userId === currentUser.data?.id ? "bg-secondary/70" : "bg-muted/60"}`} key={player.userId}><span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-navy">{index + 1}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{player.name}{player.userId === currentUser.data?.id ? " · kamu" : ""}</span><span className="text-[11px] text-muted-foreground">{player.roundsAnswered} ronde</span></span><span className="text-xs font-bold text-navy">{player.score}</span></li>)}</ol>
+        </div>}
+      </aside>
     </div>
   </div>;
 }

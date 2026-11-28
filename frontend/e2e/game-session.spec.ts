@@ -110,9 +110,10 @@ test("workspace owner invites a friend with a viewer role and finishes a duel ro
   await page.goto(`/workspaces/${notebookId}/sessions/${sessionId}`);
 
   await expect(page.getByRole("heading", { name: "Menunggu pemain" })).toBeVisible();
-  const bubiPose = page.locator(".bubi-mascot-motion__pose").first();
+  const bubi = page.locator(".bubi-mascot-motion").first();
+  const bubiPose = bubi.locator(".bubi-mascot-motion__pose");
   await expect(bubiPose).toHaveAttribute("data-motion", "wave");
-  await expect(bubiPose.locator("..")).toHaveAttribute("data-emotion", "senang");
+  await expect(bubi).toHaveAttribute("data-emotion", "senang");
   await expect.poll(() => bubiPose.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
   await page.getByRole("button", { name: "Undang ke workspace" }).click();
   await page.getByLabel("Peran teman").selectOption("viewer");
@@ -305,7 +306,7 @@ test("advances through every game type while a stale session poll is pending", a
     if (round.index === 0) {
       await stalePollStarted;
       await page.getByRole("button", { name: "Lanjut ronde 2" }).click();
-      await expect(page.getByText("Ronde kedua", { exact: true })).toBeVisible();
+      await expect(page.getByRole("region").getByText("Ronde kedua", { exact: true })).toBeVisible();
       releaseStalePoll();
       await page.reload();
       await expect(page.getByRole("heading", { name: rounds[1]!.items[0]!.prompt })).toBeVisible();

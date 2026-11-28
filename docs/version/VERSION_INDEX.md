@@ -5,6 +5,7 @@ Every task gets an entry: a `Plan` before code, `Released` after it is merged an
 
 | Version | Date | Type | Title | Status | File |
 |---|---|---|---|---|---|
+| v0.0.28 | 2026-11-28 | UI / Motion | FigCraft route alignment and reactive Bubi | In Progress | [v20261128-figcraft-reactive-bubi.md](v20261128-figcraft-reactive-bubi.md) |
 | v0.0.27 | 2026-11-28 | UI / Accessibility | Refresh sidebar, Home, and workspace views | In Progress | [v20261128-figma-shell-home-workspaces.md](v20261128-figma-shell-home-workspaces.md) |
 | v0.0.26 | 2026-11-28 | UI / Accessibility | Add shared page motion and branded error recovery | In Progress | [v20261128-page-motion-error-refresh.md](v20261128-page-motion-error-refresh.md) |
 | v0.0.25 | 2026-11-28 | UI / Accessibility | Polish landing, Home, Discover, and Bubi motion | In Progress | [v20261128-home-discover-motion-polish.md](v20261128-home-discover-motion-polish.md) |

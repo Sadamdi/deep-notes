@@ -1003,11 +1003,9 @@
   object-fit: contain;
 }
 
-.brand-wordmark-image--home { width: 220px; }
-.app-wordmark-link { display: flex; width: fit-content; max-width: 32vw; align-items: center; }
+.app-wordmark-link { display: flex; width: fit-content; max-width: 38vw; align-items: center; }
 .app-wordmark-link--mobile { max-width: min(48vw, 170px); }
 .app-wordmark-link--mobile .brand-wordmark-image { width: 148px; }
-.home-brand-row { min-height: 58px; }
 .auth-art-wordmark { width: 205px; }
 .auth-art-wordmark .brand-wordmark-image { width: 100%; }
 

@@ -18,7 +18,7 @@ The current signed-in shell and workspace cards still differ from the Design Lag
 ## 2. Plan (fill before coding)
 
 - [x] Replace the edge-attached desktop rail with the floating Figma rail, using local exports of its original SVG icons, route-specific active colors, and a separate logout action. Keep notifications, friends, and mobile destinations reachable.
-- [x] Rebuild the Home header and supporting panels around the Figma wordmark, following/write actions, navy resume card, teal workspace list, and streak; keep session progress absent unless the API supplies it.
+- [x] Rebuild the signed-in top navigation around the Figma wordmark, then arrange Home's following/write actions, navy resume card, teal workspace list, and streak; keep session progress absent unless the API supplies it.
 - [x] Align My Workspaces and Discover cards with the Figma category bands, counts, hierarchy, and consistent bottom actions without changing search, filters, roles, or join requests.
 - [x] Refine workspace detail layout under the shared shell and retain all existing source, citation, invitation, and Bubi actions/states.
 - [x] Update design and feature documentation, compare desktop and mobile browser layouts, run Playwright, and run `pnpm run ci`.
@@ -43,7 +43,7 @@ Updated the shared desktop shell, feed header and panels, workspace covers/list 
 
 ## 4. Before and after
 
-Before: attached desktop navigation, greeting-first header, and plain workspace cards made Home and workspace routes diverge from Design Lagi. After: floating SVG rail with six active route colors, a wordmark-led Home header, navy/teal/streak side panels, category cover bands, and the shared wordmark across page families.
+Before: attached desktop navigation, greeting-first header, and plain workspace cards made Home and workspace routes diverge from Design Lagi. After: floating SVG rail with six active route colors, the wordmark aligned with signed-in navigation actions, navy/teal/streak side panels, category cover bands, and the shared wordmark across page families.
 
 ## 5. Data impact
 
@@ -53,6 +53,7 @@ No database or API changes planned. No shared database writes.
 
 - [x] `pnpm run ci` — passed lint, type-check, 151 unit tests, and frontend/backend builds.
 - [x] Playwright — 38/38 passed on desktop Chromium and mobile Chromium, including Home, Discover, workspace list/detail, all six active rail colors, and 320/390 px layouts.
+- [x] Navbar follow-up — 8/8 `design-responsive.spec.ts` checks passed after moving the wordmark into the desktop navbar and confirming no bottom divider on desktop and mobile.
 - [x] Signed-in browser visual review of Home, Discover, and workspace detail; read-only. Playwright verifies Home geometry at 1440 × 1024 and responsive layouts at 320/390 px.
 - [x] Empty, API failure, long-title, keyboard focus, and horizontal overflow states checked by the browser suite.
 

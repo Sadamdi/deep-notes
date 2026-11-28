@@ -21,6 +21,7 @@ describe("Bubi expressions", () => {
     expect(prepared?.fill).toBe("none");
     expect(prepared?.overflow).toBe("visible");
     expect(prepared?.innerMarkup).toContain('class="bubi-part bubi-part--head"');
+    expect(prepared?.innerMarkup).toContain('class="bubi-part bubi-part--mouth"');
     expect(prepared?.innerMarkup).toContain('class="bubi-part bubi-part--arm-left"');
     expect(prepared?.innerMarkup).toContain('class="bubi-part bubi-part--arm-right"');
     expect(prepared?.innerMarkup.match(/bubi-part--head/g)).toHaveLength(1);
@@ -50,6 +51,27 @@ describe("Bubi expressions", () => {
     expect(getBubiMotion("wave", ["idle"])).toBe("idle");
     expect(getBubiMotion()).toBe("idle");
     expect(getBubiArtwork("unexpected emotion")).toBe("idle");
+  });
+
+  it("keeps speaking motion independent from the expression and gesture", () => {
+    const markup = renderToStaticMarkup(<BubiMascot animation="wave" emotion="senang" speaking />);
+    expect(markup).toContain('data-speaking="true"');
+    expect(markup).toContain('data-motion="wave"');
+    const css = readFileSync(new URL("../../index.css", import.meta.url), "utf8");
+    expect(css).toContain('.bubi-mascot-motion[data-speaking="true"]');
+    expect(css).toContain(".bubi-part--mouth");
+    expect(css).toContain("animation-play-state: paused !important");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("can rise into the scene without replacing the arm gesture", () => {
+    const markup = renderToStaticMarkup(<BubiMascot animation="wave" animationKey="round-2" entering />);
+    expect(markup).toContain('data-entering="true"');
+    expect(markup).toContain('data-motion="wave"');
+    const css = readFileSync(new URL("../../index.css", import.meta.url), "utf8");
+    expect(css).toContain("@keyframes bubi-enter-rise");
+    expect(css).toContain('.bubi-mascot-motion__entrance[data-entering="true"]');
+    expect(css).toContain(".bubi-mascot-motion__pose[data-motion=\"wave\"] .bubi-part--arm-right");
   });
 
   it("falls back when an SVG is missing the expected body parts", () => {

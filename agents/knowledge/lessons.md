@@ -74,3 +74,7 @@ Protect release replacement behind one rollback path because set -e can exit bef
 ## [frontend] At phone widths, a feed card's intrinsic minimum can widen the whole page even w
 At phone widths, a feed card's intrinsic minimum can widen the whole page even when controls use w-full; set min-w-0 on grid children and verify document.scrollWidth at 320px.
 (dicatat 2026-11-28)
+
+## [frontend] Inspect the SVG root and vector layer before animating an illustration
+Inspect the SVG root and vector layer before animating an illustration. A file name can point to an unrelated export, and mirroring belongs on the asset so animation does not override it.
+(dicatat 2026-11-28)

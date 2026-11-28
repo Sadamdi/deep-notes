@@ -42,7 +42,7 @@ The Home sidebar resumes the first notebook returned by the server, links to its
 
 Workspace, classroom, and visualization routes use the same wrapping tab navigation. Labels stay on one line, tabs keep a shared minimum height, and narrow screens wrap them into additional rows instead of scrolling sideways. The create-workspace card preview reflects title, course, category, description, and visibility from the form; it follows the form action on phones.
 
-Landing and authentication use the existing exported Bubi SVG artwork. The login and registration frame places an animated Bubi inside the clipped illustration panel; the landing page has a larger desktop mascot and a compact mobile mascot. The entrance and wave are decorative, short, and disabled by reduced-motion preferences. Authentication remains email-based because social sign-in is not available in the backend contract.
+The desktop landing uses the exported Bubi face crop and bubbles. Mobile uses the Idle pose from its own Figma frame. Desktop sign-in and registration use a fixed face with two separate SVG arms that greet once at the panel edges. Reduced motion keeps both arms in their resting positions. Mobile authentication uses the form-only layout from Figma. Authentication remains email-based.
 
 Routes provide loading, empty, failure, and not-found handling where the API exposes the relevant state. Figma states without an API contract are explained in [API_HANDOFF.md](../../frontend/API_HANDOFF.md).
 
@@ -58,6 +58,6 @@ Migration `0005_server_backed_inputs.sql` adds private notes, shared discussion,
 
 - Backend integration tests cover create/read/update/delete, server-returned state, idempotent imports, invalid requests, unauthenticated access, member access, private-note isolation, and per-account drafts/posts in isolated PGlite.
 - Full workspace lint, type checks, tests, and builds pass. `frontend/e2e/design-responsive.spec.ts` passes in desktop and mobile projects and checks 320 px and 390 px layouts, recovery layout, preview updates, tab wrapping, Home destinations and retry/empty states, Bubi overlap, entrance motion, and reduced-motion behavior using deterministic API fixtures. No account or workspace data is changed by those browser checks.
-- Sign In was opened in the local browser at desktop size to inspect Bubi's position in the artwork. The responsive checks are automated measurements rather than pixel-by-pixel screenshots against Figma; the real sign-in, registration, recovery email, live AI, and demo-server writes were not submitted during this visual task.
+- The browser checks cover both desktop auth arms, their resting orientation, the static face, and the mobile form layouts. See the artwork correction version entry for verification.
 - The shared demo OpenAPI document was checked read-only on 2026-11-26; it does not yet include the new routes. No shared database writes were made.
 - The current game/quiz/streak update has separate browser verification recorded in the matching `docs/version/` entry; it does not claim live AI or demo-server verification.

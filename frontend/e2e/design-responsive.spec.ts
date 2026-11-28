@@ -53,33 +53,16 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /Pahami materi kuliah bareng Bubi/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Mulai belajar" }).last()).toBeVisible();
-    await expect(page.locator(".landing-mobile-bubi .bubi-mascot-art")).toBeVisible();
-    expect(await page.locator(".landing-mobile-bubi .bubi-mascot-art").evaluate((element) => getComputedStyle(element).animationName)).toBe("bubi-card-emerge");
-    const landingControlsAvoidBubi = await page.evaluate(() => {
-      const mascot = document.querySelector(".landing-mobile-bubi")?.getBoundingClientRect();
-      const signIn = document.querySelector('.landing-hero a[href="/login"]')?.getBoundingClientRect();
-      return Boolean(mascot && signIn && (mascot.bottom <= signIn.top || mascot.top >= signIn.bottom || mascot.right <= signIn.left || mascot.left >= signIn.right));
-    });
-    expect(landingControlsAvoidBubi).toBe(true);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await page.locator(".landing-mobile-bubi .bubi-mascot-art").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    await expect(page.getByRole("heading", { name: "Deep Notes" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mulai belajar" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Masuk" })).toHaveAttribute("href", "/login");
+    await expect(page.locator(".landing-mobile-bubi")).toHaveAttribute("src", "/assets/bubi-idle.svg");
     await expectNoHorizontalOverflow(page);
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
-    await expect(page.locator(".auth-bubi-mobile .bubi-mascot-art")).toBeVisible();
-    const authControlsAvoidBubi = await page.evaluate(() => {
-      const mascot = document.querySelector(".auth-bubi-mobile")?.getBoundingClientRect();
-      const button = document.querySelector(".auth-primary-button")?.getBoundingClientRect();
-      return Boolean(mascot && button && (mascot.bottom <= button.top || mascot.top >= button.bottom || mascot.right <= button.left || mascot.left >= button.right));
-    });
-    expect(authControlsAvoidBubi).toBe(true);
-    expect(await page.locator(".auth-bubi-mobile .bubi-mascot-motion").evaluate((element) => getComputedStyle(element).animationName)).toBe("bubi-card-emerge");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await page.locator(".auth-bubi-mobile .bubi-mascot-motion").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    await expect(page.locator(".auth-art-panel")).toBeHidden();
     await expectNoHorizontalOverflow(page);
 
     await page.goto("/register");
@@ -98,12 +81,37 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   await expect(page.locator(".landing-bubi")).toBeVisible();
-  await expect(page.locator(".landing-bubi")).toHaveAttribute("data-bubi-artwork", "antusias");
-  await page.goto("/login");
-  await expect(page.locator(".auth-bubi-desktop .bubi-mascot-art")).toBeVisible();
-  expect(await page.locator(".auth-bubi-desktop").evaluate((element) => element.parentElement?.classList.contains("auth-art-panel"))).toBe(true);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator(".auth-bubi-desktop").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  await expect(page.locator(".landing-bubi")).toHaveAttribute("src", "/assets/landing-bubi-face.svg");
+  await expect.poll(() => page.locator(".landing-bubi").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  for (const path of ["/login", "/register"]) {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(path);
+    const face = page.locator(".auth-art-wave");
+    const leftArm = page.locator(".auth-art-arm--left");
+    const rightArm = page.locator(".auth-art-arm--right");
+    await expect(face).toBeVisible();
+    await expect(page.locator(".bubi-mascot-art")).toHaveCount(0);
+    await expect(face).toHaveCSS("animation-name", "none");
+    await expect(leftArm.locator("img")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+    expect((await leftArm.boundingBox())!.y).toBeLessThan((await rightArm.boundingBox())!.y);
+    for (const arm of [leftArm, rightArm]) {
+      await expect.poll(() => arm.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(200);
+      await expect(arm).toHaveCSS("animation-name", "auth-arm-greet");
+      const transforms = await arm.evaluate((element) => {
+        const animation = element.getAnimations()[0];
+        animation.pause();
+        animation.currentTime = 250;
+        const waving = new DOMMatrix(getComputedStyle(element).transform).isIdentity;
+        animation.currentTime = 1100;
+        return { waving, resting: new DOMMatrix(getComputedStyle(element).transform).isIdentity };
+      });
+      expect(transforms).toEqual({ waving: false, resting: true });
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(leftArm).toHaveCSS("animation-name", "none");
+    await expect(rightArm).toHaveCSS("animation-name", "none");
+    await expectNoHorizontalOverflow(page);
+  }
 
   authenticated = true;
   for (const width of [320, 390]) {
@@ -140,6 +148,8 @@ test("landing, auth, workspace preview, tabs, and home fit narrow screens", asyn
     await page.goto("/home");
     await expect(page.getByText("Lanjutkan belajar", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Streak belajar 3 hari" })).toBeVisible();
+    await expect(page.locator(".streak-card__mascot img")).toHaveAttribute("src", "/assets/streak-1-bubi.svg");
+    await expect(page.locator(".streak-card__number")).toHaveText("3");
     await expect(page.getByRole("heading", { name: "Workspace saya" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Lanjutkan dengan Bubi" })).toHaveAttribute("href", `/workspaces/${notebookId}/companion`);
     await expectNoHorizontalOverflow(page);

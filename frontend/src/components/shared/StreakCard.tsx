@@ -17,7 +17,7 @@ function streakTier(days: number) {
   return tiers.find((tier) => days >= tier.min);
 }
 
-export function StreakCard() {
+export function StreakCard({ className = "" }: { className?: string }) {
   const stats = useQuery({ queryKey: ["me", "stats"], queryFn: () => api<UserStats>("/me/stats") });
   const [celebrating, setCelebrating] = useState(false);
   const checkedStreak = useRef<number | null>(null);
@@ -28,20 +28,20 @@ export function StreakCard() {
     checkedStreak.current = stats.data.streak;
   }, [stats.data, stats.isFetching]);
 
-  if (stats.isPending) return <section aria-busy="true" className="rounded-3xl border bg-card p-5"><p className="text-sm text-muted-foreground">Memuat streak belajar…</p></section>;
-  if (stats.isError) return <section className="rounded-3xl border border-destructive/30 bg-card p-5" aria-label="Streak belajar"><h2 className="font-bold text-navy">Streak belum berhasil dimuat</h2><p className="mt-1 text-sm text-muted-foreground">{stats.error.message}</p><Button className="mt-3" onClick={() => void stats.refetch()} size="sm" variant="outline">Coba lagi</Button></section>;
+  if (stats.isPending) return <section aria-busy="true" className={`rounded-3xl border bg-card p-5 ${className}`} data-reveal-card><p className="text-sm text-muted-foreground">Memuat streak belajar…</p></section>;
+  if (stats.isError) return <section className={`rounded-3xl border border-destructive/30 bg-card p-5 ${className}`} aria-label="Streak belajar" data-reveal-card><h2 className="font-bold text-navy">Streak belum berhasil dimuat</h2><p className="mt-1 text-sm text-muted-foreground">{stats.error.message}</p><Button className="mt-3" onClick={() => void stats.refetch()} size="sm" variant="outline">Coba lagi</Button></section>;
 
   const days = stats.data.streak;
   const tier = streakTier(days);
   return (
-    <section aria-label={`Streak belajar ${days} hari`} className="overflow-hidden rounded-3xl border bg-card p-4 sm:p-5" data-celebrating={celebrating ? "true" : undefined}>
+    <section aria-label={`Streak belajar ${days} hari`} className={`overflow-hidden rounded-3xl border bg-card p-4 sm:p-5 ${className}`} data-celebrating={celebrating ? "true" : undefined} data-reveal-card>
       <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Flame aria-hidden="true" className="size-4 text-warning-foreground"/>Streak belajar</div>
-      <div className="streak-card__art relative mx-auto aspect-[4/3] w-full max-w-[340px] overflow-hidden rounded-[28px] border-4 border-white" style={{ background: tier?.background ?? "#bcebdc" }}>
+      <div className="streak-card__art relative mx-auto aspect-[12/7] w-full max-w-[340px] overflow-hidden rounded-[28px] border-4 border-white" style={{ background: tier?.background ?? "#bcebdc" }}>
         {tier ? <>
           <img alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" src={tier.backgroundArt}/>
-          <span className="streak-card__number absolute inset-x-0 top-[4%] z-10 text-center text-[clamp(3rem,12vw,6rem)] font-black leading-none drop-shadow-[0_4px_4px_rgba(0,0,0,0.25)]" style={{ color: tier.numberColor }}>{days}</span>
-          <span aria-hidden="true" className="streak-card__mascot absolute bottom-[-8%] left-1/2 h-[84%] w-[96%] -translate-x-1/2"><img alt="" className="h-full w-full object-contain" src={tier.mascot}/></span>
-        </> : <img alt="Bubi siap menemani streak belajar pertamamu" className="streak-card__mascot streak-card__mascot--solo absolute inset-0 h-full w-full object-contain" src="/assets/streak-0.svg"/>}
+          <span aria-hidden="true" className="streak-card__number absolute inset-x-0 top-[3%] z-10 text-center font-black leading-none drop-shadow-[0_4px_4px_rgba(0,0,0,0.25)]" style={{ color: tier.numberColor }}>{days}</span>
+          <span aria-hidden="true" className="streak-card__mascot absolute left-1/2 top-[43%] w-[90%] -translate-x-1/2"><img alt="" className="w-full" src={tier.mascot}/></span>
+        </> : <img alt="Bubi siap menemani streak belajar pertamamu" className="streak-card__mascot streak-card__mascot--solo absolute inset-0 h-full w-full object-cover" src="/assets/streak-0.svg"/>}
       </div>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="font-bold text-navy">{days} hari</p>

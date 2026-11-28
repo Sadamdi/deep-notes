@@ -7,7 +7,7 @@
 | **Owner** | team |
 | **Endpoints** | Existing endpoints listed in [API_CONTRACT.md](../../API_CONTRACT.md); no new endpoint added |
 | **Schemas** | Existing response schemas in `shared/src/responses.ts` and feature schemas in `shared/src/` |
-| **Last updated** | 2026-11-27 |
+| **Last updated** | 2026-11-28 |
 
 ## Purpose
 
@@ -38,6 +38,16 @@ The game and quiz question surfaces follow the Figma navy arena and use the exis
 
 Streak art on Home and Profile uses the existing SVG tier exports. After finishing a session, the frontend compares the current server stats with the server's finish response; only a confirmed increase queues one celebration for that UTC day. The streak count remains visible as text, and reduced-motion users keep the updated count and announcement without movement. A repeated session on the same day does not trigger a new celebration.
 
+The Home sidebar resumes the first notebook returned by the server, links to its Bubi study route, shows the shared streak card directly below that action, and lists up to three notebooks. If the notebook list is empty it links to workspace creation; if loading fails it offers retry instead of treating the failure as an empty account. It does not invent a lesson percentage or step number.
+
+Workspace, classroom, and visualization routes use the same wrapping tab navigation. Labels stay on one line, tabs keep a shared minimum height, and narrow screens wrap them into additional rows instead of scrolling sideways. The create-workspace card preview reflects title, course, category, description, and visibility from the form; it follows the form action on phones.
+
+The desktop landing uses the exported Bubi face crop, which rises once from below the hero while its separate bubbles enter and drift gently. Desktop sign-in and registration raise the cropped face inside the artwork panel, greet once with two separately positioned SVG arms, and move bubbles independently behind the art. Reduced motion keeps the face, arms, and bubbles in their settled positions. Mobile authentication keeps the form in a single column and shows small decorative bubbles behind it. Authentication remains email-based.
+
+Home keeps the feed as the main column and orders its supporting panel as Continue Learning, My Workspaces, then Streak. Its background uses subtle mint curves, the workspace list uses a mint/teal surface, and the resume card stays navy with a white action. The post composer opens only when requested, keeping the first view focused on posts. Discover follows the navy banner and topic-card treatment, keeps search/filter requests on the existing public notebook endpoint, and provides keyboard `/` focus plus local sorting of returned results by newest or title. Informatika/computing covers are purple, mathematics covers are yellow, and the remaining categories are mint. Desktop navigation uses a compact, accessible navy icon rail; phone navigation remains unchanged.
+
+Article, shared `Card`, and explicitly marked card surfaces reveal once as they enter the viewport. If `IntersectionObserver` is unavailable, a scroll/resize check reveals visible cards; with reduced motion, all content is shown without movement. Unknown routes render a branded 404, while render failures have a retry/back/home screen; both use the inline Bubi SVG and move only its right arm for a wave.
+
 Routes provide loading, empty, failure, and not-found handling where the API exposes the relevant state. Figma states without an API contract are explained in [API_HANDOFF.md](../../frontend/API_HANDOFF.md).
 
 ## Authorization
@@ -51,6 +61,8 @@ Migration `0005_server_backed_inputs.sql` adds private notes, shared discussion,
 ## Verification
 
 - Backend integration tests cover create/read/update/delete, server-returned state, idempotent imports, invalid requests, unauthenticated access, member access, private-note isolation, and per-account drafts/posts in isolated PGlite.
-- Full workspace lint, type checks, tests, and builds pass. The game/quiz/streak refinement was also verified in isolated desktop and mobile browser flows; no authenticated live AI or demo-server mutations were run for that UI work.
+- Full workspace lint, type checks, tests, and builds pass. `frontend/e2e/design-responsive.spec.ts` passes in desktop and mobile projects and checks 320 px and 390 px layouts, recovery layout, preview updates, tab wrapping, Home destinations and retry/empty states, Bubi overlap, entrance motion, and reduced-motion behavior using deterministic API fixtures. No account or workspace data is changed by those browser checks.
+- The browser checks cover both desktop auth arms, their resting orientation, the entering face, and the mobile form layouts. See the artwork correction and Home/Discover version entries for verification.
+- Page cards reveal once when they enter view, with scroll/resize fallback when `IntersectionObserver` is unavailable. Unknown routes show the branded 404 and a waving Bubi arm; reduced motion settles the artwork. Full Playwright passed 38/38 across desktop Chromium and Pixel 7, while the signed-in local browser was inspected read-only.
 - The shared demo OpenAPI document was checked read-only on 2026-11-26; it does not yet include the new routes. No shared database writes were made.
 - The current game/quiz/streak update has separate browser verification recorded in the matching `docs/version/` entry; it does not claim live AI or demo-server verification.

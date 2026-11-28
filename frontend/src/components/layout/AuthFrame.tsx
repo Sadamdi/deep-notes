@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { BrandLogo } from "../shared/BrandLogo";
 
 function AuthArtwork() {
   return (
@@ -14,7 +15,7 @@ function AuthArtwork() {
         <img className="auth-art-orb-small" src="/assets/auth-orb-small.svg" alt="" />
         <img className="auth-art-orb-edge" src="/assets/auth-orb-edge.svg" alt="" />
         <img className="auth-art-orb-top" src="/assets/auth-orb-top.svg" alt="" />
-        <Link className="auth-art-wordmark" to="/">Deep Notes</Link>
+        <Link aria-label="Deep Notes" className="auth-art-wordmark" to="/"><BrandLogo className="h-14" /></Link>
       </div>
       <img className="auth-art-left-wave" src="/assets/auth-wave-left-edge.svg" alt="" />
       <img className="auth-art-right-wave" src="/assets/auth-wave-right-edge.svg" alt="" />
@@ -34,8 +35,8 @@ export function AuthFrame({ children, description, title }: {
           <AuthArtwork />
         </div>
         <section className="mx-auto flex w-full max-w-[526px] flex-col justify-center px-5 py-8 sm:px-8 xl:px-0 xl:py-0">
-          <Link className="mb-10 text-xl font-extrabold tracking-[-0.06em] text-navy xl:hidden" to="/">
-            Deep Notes
+          <Link aria-label="Deep Notes" className="mb-10 w-fit text-navy xl:hidden" to="/">
+            <BrandLogo className="h-11" />
           </Link>
           <header>
             <h1 className="text-[43px] font-bold leading-[1.15] tracking-[-0.035em] text-navy">{title}</h1>

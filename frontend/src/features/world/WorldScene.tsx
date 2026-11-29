@@ -5,13 +5,14 @@ import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
-export type WorldHandle = { walkTo: (station: Station) => void };
+export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; leave: () => void };
 
 type Props = {
   friends: readonly string[];
   follow: boolean;
   onNear: (station: Station | null) => void;
   onOpen: (station: Station) => void;
+  onEntered: (station: Station) => void;
   onFail: () => void;
   handle: { current: WorldHandle | null };
 };
@@ -83,11 +84,11 @@ function furniture(station: Station) {
   return group;
 }
 
-export default function WorldScene({ friends, follow, onNear, onOpen, onFail, handle }: Props) {
+export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const live = useRef({ follow, onNear, onOpen });
-  live.current = { follow, onNear, onOpen };
+  const live = useRef({ follow, onNear, onOpen, onEntered });
+  live.current = { follow, onNear, onOpen, onEntered };
 
   useEffect(() => {
     const element = host.current;
@@ -123,6 +124,19 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onFail, ha
       scene.add(box(0.45, 0.5, 0.45, 0xb5654a, x, 0.25, z), leaves);
     }
     STATIONS.forEach((station) => scene.add(furniture(station)));
+    // the two rooms you can walk into get a doorway
+    const doors = new Map<string, THREE.Group>();
+    for (const station of STATIONS.filter((item) => item.key === "game" || item.key === "companion")) {
+      const door = new THREE.Group();
+      const leaf = new THREE.Group();
+      leaf.position.set(-0.55, 0, 0);
+      leaf.add(box(1.1, 2.1, 0.08, station.color, 0.55, 1.05, 0), box(0.08, 0.08, 0.1, 0xf6e3b4, 0.95, 1.05, 0.07));
+      door.add(box(0.14, 2.3, 0.2, 0x8a6239, -0.64, 1.15, 0), box(0.14, 2.3, 0.2, 0x8a6239, 0.64, 1.15, 0), box(1.42, 0.14, 0.2, 0x8a6239, 0, 2.28, 0), box(1.1, 2.1, 0.02, 0x132f38, 0, 1.05, -0.07), leaf);
+      door.position.set(station.x + (station.x > 0 ? -1.55 : 1.55), 0, station.z - 0.35);
+      door.userData.leaf = leaf;
+      scene.add(door);
+      doors.set(station.key, door);
+    }
 
     const tags: { element: HTMLElement; anchor: () => THREE.Vector3 }[] = [];
     const tag = (text: string, className: string, anchor: () => THREE.Vector3) => {
@@ -164,7 +178,24 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onFail, ha
     const keys = new Set<string>();
     let target: { x: number; z: number; open?: Station } | null = null;
     let near: Station | null = null;
-    handle.current = { walkTo: (station) => { target = { ...standingPoint(station), open: station }; } };
+    let entry: { station: Station; door: THREE.Group; at: number | null } | null = null;
+    handle.current = {
+      walkTo: (station) => { entry = null; target = { ...standingPoint(station), open: station }; },
+      enter: (station) => {
+        const door = doors.get(station.key);
+        if (!door) return;
+        entry = { station, door, at: null };
+        target = { x: door.position.x, z: door.position.z + 0.8 };
+      },
+      leave: () => {
+        if (!entry) return;
+        me.root.scale.setScalar(1);
+        bubi.scale.setScalar(1);
+        me.root.position.set(entry.door.position.x, 0, entry.door.position.z + 1.2);
+        entry.door.userData.leaf.rotation.y = 0;
+        entry = null;
+      },
+    };
 
     const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
     const down = (event: KeyboardEvent) => {
@@ -237,6 +268,25 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onFail, ha
           if (open) turnTo(me.root, open.x - position.x, open.z - position.z, 1);
         }
       }
+      if (entry) {
+        // arrive, swing the door open, step through and shrink out of sight, then show the room
+        const doorway = entry.door.position;
+        if (entry.at === null && !target) entry.at = time;
+        if (entry.at !== null) {
+          const progress = Math.min(1, (time - entry.at) / 1.4);
+          entry.door.userData.leaf.rotation.y = -Math.min(1, progress * 2.2) * 1.7;
+          const walk = Math.max(0, progress - 0.3) / 0.7;
+          position.z = doorway.z + 0.8 - walk;
+          me.root.scale.setScalar(1 - walk * 0.55);
+          bubi.position.set(doorway.x + 0.5 * (1 - walk), 0, doorway.z + 1.2 - walk * 1.2);
+          bubi.scale.setScalar(1 - walk * 0.55);
+          turnTo(me.root, 0, -1, delta);
+          bubble.textContent = "Ayo masuk!";
+          if (progress >= 1) { const station = entry.station; entry.at = Number.POSITIVE_INFINITY; live.current.onEntered(station); }
+        }
+        dx = entry.at === null ? dx : 0;
+        dz = entry.at === null ? dz : 0;
+      }
       const moving = Boolean(dx || dz);
       if (moving) {
         const length = Math.hypot(dx, dz);
@@ -254,7 +304,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onFail, ha
 
       // Bubi follows when asked, otherwise strolls between stations
       let goal: { x: number; z: number } | null = null;
-      if (live.current.follow) {
+      if (entry?.at != null) {
+        // the door animation moves Bubi
+      } else if (live.current.follow) {
         if (Math.hypot(position.x - bubi.position.x, position.z - bubi.position.z) > 1.5) goal = position;
         bubble.textContent = near ? near.hint : "Aku ikut! Ke mana kita?";
       } else if (time > waitUntil) {

@@ -38,7 +38,7 @@ export function buildBubi() {
   root.add(body);
 
   // dome whose lower edge is scalloped, like the drawn mascot
-  const dome = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, Math.PI * 0.66);
+  const dome = new THREE.SphereGeometry(1, 48, 30, 0, Math.PI * 2, 0, Math.PI * 0.66);
   const position = dome.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i);
@@ -137,7 +137,7 @@ export function buildBubi() {
   root.add(shadow);
 
   const hem = Float32Array.from(position.array);
-  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem };
+  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem, frames: 0 };
 }
 
 // the scalloped hem trails behind the body like jelly
@@ -153,7 +153,9 @@ export function wobble(rig: Rig, time: number, energy: number) {
     position.setXYZ(i, x * (1 + wave), y + wave * 0.6, z * (1 + wave));
   }
   position.needsUpdate = true;
-  rig.dome.computeVertexNormals();
+  // normals are the costly part; every third frame is indistinguishable
+  rig.frames = (rig.frames + 1) % 3;
+  if (rig.frames === 0) rig.dome.computeVertexNormals();
 }
 
 export function apply(rig: Rig, pose: Pose) {

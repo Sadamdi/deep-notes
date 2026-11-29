@@ -1,26 +1,25 @@
 import { useState } from "react";
-import { BookOpenText, Compass, Home, LogOut, Menu, PenTool, Plus, Sparkles, UserRound, Users } from "lucide-react";
+import { BookOpenText, Compass, Gamepad2, Home, LogOut, Menu, PenTool, Plus, UserRound, Users } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import type { UserResponse } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
 import { AppDialog } from "@/components/shared/AppDialog";
 import { useLogout } from "@/features/auth/useAuth";
 import { NotificationCenter, NotificationTrigger } from "@/components/layout/NotificationCenter";
-import { BrandLogo } from "../shared/BrandLogo";
 
-const primaryLinks = [
-  { to: "/home", label: "Beranda", icon: Home },
-  { to: "/workspaces", label: "Workspace Saya", icon: BookOpenText },
-  { to: "/discover", label: "Jelajah", icon: Compass },
-  { to: "/game", label: "Game", icon: Sparkles },
-  { to: "/studio", label: "Studio Penulis", icon: PenTool },
-  { to: "/profile", label: "Profil", icon: UserRound },
-  { to: "/friends", label: "Teman belajar", icon: Users },
+const desktopLinks = [
+  { to: "/home", label: "Beranda", key: "home", icon: Home, asset: "home" },
+  { to: "/discover", label: "Jelajah", key: "discover", icon: Compass, asset: "discover" },
+  { to: "/workspaces", label: "Workspace Saya", key: "workspace", icon: BookOpenText, asset: "workspace" },
+  { to: "/game", label: "Game", key: "game", icon: Gamepad2, asset: "game" },
+  { to: "/studio", label: "Studio Penulis", key: "studio", icon: PenTool, asset: "studio" },
+  { to: "/profile", label: "Profil", key: "profile", icon: UserRound, asset: "profile" },
+] as const;
+
+const mobileLinks = [
+  desktopLinks[0], desktopLinks[2], desktopLinks[1], desktopLinks[3], desktopLinks[4], desktopLinks[5],
+  { to: "/friends", label: "Teman belajar", key: "friends", icon: Users, asset: "friends" },
 ];
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "DN";
-}
 
 export function AppLayout({ user, children }: { user: UserResponse; children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,7 +28,7 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
-  const currentLink = primaryLinks.find((item) => location.pathname.startsWith(item.to))?.to ?? "/home";
+  const currentLink = mobileLinks.find((item) => location.pathname.startsWith(item.to))?.to ?? "/home";
 
   async function signOut() {
     setLogoutError("");
@@ -42,38 +41,46 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[96px_minmax(0,1fr)]">
-      <aside className="desktop-icon-rail sticky top-0 hidden h-dvh flex-col items-center px-4 py-5 lg:flex">
-        <Link aria-label="Deep Notes, beranda" className="grid size-12 place-items-center rounded-2xl" title="Deep Notes" to="/home">
-          <img alt="" className="size-11" src="/assets/favicon.svg" />
-        </Link>
-        <nav aria-label="Navigasi utama" className="my-auto flex flex-col items-center gap-2">
-          {primaryLinks.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              aria-label={label}
-              className={({ isActive }) => `icon-rail-link group ${isActive ? "icon-rail-link-active" : ""}`}
-              key={to}
-              to={to}
-              title={label}
-            >
-              <Icon aria-hidden="true" className="size-5 shrink-0" />
-              <span aria-hidden="true" className="icon-rail-tooltip">{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="flex flex-col items-center gap-3">
-          <Link aria-label={`Profil ${user.name}`} className="grid size-10 place-items-center rounded-full bg-teal text-sm font-bold text-white ring-2 ring-white" title={user.name} to="/profile">{initials(user.name)}</Link>
-          <Button aria-label="Keluar" className="text-white hover:bg-white/15 hover:text-white" disabled={logout.isPending} onClick={() => void signOut()} size="icon" title="Keluar" variant="ghost">
-            <LogOut aria-hidden="true" />
+    <div className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[120px_minmax(0,1fr)]">
+      <aside aria-label="Navigasi desktop" className="desktop-rail-shell sticky top-0 hidden h-dvh justify-center px-3 lg:flex">
+        <div className="desktop-icon-rail">
+          <nav aria-label="Navigasi utama" className="desktop-nav-group">
+            {desktopLinks.map(({ to, label, key, asset }) => (
+              <NavLink
+                aria-label={label}
+                className={({ isActive }) => `icon-rail-link icon-rail-link--${key} ${isActive ? "icon-rail-link-active" : ""}`}
+                data-nav-key={key}
+                key={to}
+                to={to}
+                title={label}
+              >
+                {({ isActive }) => <>
+                  <img alt="" aria-hidden="true" className="icon-rail-art" src={`/assets/navbar/${asset}${isActive ? "-active" : ""}.svg`} />
+                  <span aria-hidden="true" className="icon-rail-tooltip">{label}</span>
+                </>}
+              </NavLink>
+            ))}
+          </nav>
+          <span aria-hidden="true" className="icon-rail-separator" />
+          <Button aria-label="Keluar" className="icon-rail-logout" disabled={logout.isPending} onClick={() => void signOut()} size="icon" title="Keluar" variant="ghost">
+            <img alt="" aria-hidden="true" className="icon-rail-art" src="/assets/navbar/logout.svg" />
           </Button>
         </div>
       </aside>
 
       <div className="app-content-surface min-w-0">
-        <header className="hidden h-16 items-center justify-between border-b bg-background px-7 lg:flex"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ruang belajar</p><p className="text-sm font-bold text-navy">Halo, {user.name.split(" ")[0]}</p></div><NotificationTrigger onOpenChange={setNotificationsOpen}/></header>
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-lg lg:hidden">
-          <Link aria-label="Deep Notes" className="flex items-center text-navy" to="/home">
-            <BrandLogo className="h-8" />
+        <header className="app-desktop-topbar hidden h-16 items-center justify-between px-7 lg:flex">
+          <Link aria-label="Deep Notes, beranda" className="app-wordmark-link" to="/home">
+            <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
+          </Link>
+          <div className="flex items-center gap-2">
+            <Button asChild size="sm" variant="ghost"><Link aria-label="Teman belajar" title="Teman belajar" to="/friends"><Users aria-hidden="true" />Teman belajar</Link></Button>
+            <NotificationTrigger onOpenChange={setNotificationsOpen} />
+          </div>
+        </header>
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-background/90 px-4 backdrop-blur-lg lg:hidden">
+          <Link aria-label="Deep Notes, beranda" className="app-wordmark-link app-wordmark-link--mobile" to="/home">
+            <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
           </Link>
           <div className="flex items-center gap-2"><NotificationTrigger onOpenChange={setNotificationsOpen}/><AppDialog
             description={`Masuk sebagai ${user.name}`}
@@ -83,8 +90,8 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
             trigger={<Button aria-label="Buka menu" size="icon" variant="outline"><Menu aria-hidden="true" /></Button>}
           >
             <nav aria-label="Navigasi seluler" className="space-y-2">
-              {primaryLinks.map(({ to, label, icon: Icon }) => (
-                <Link className={`nav-link ${currentLink === to ? "nav-link-active" : ""}`} key={to} onClick={() => setMenuOpen(false)} to={to}>
+              {mobileLinks.map(({ to, label, key, icon: Icon }) => (
+                <Link aria-current={currentLink === to ? "page" : undefined} className={`nav-link ${currentLink === to ? "nav-link-active" : ""}`} key={key} onClick={() => setMenuOpen(false)} to={to}>
                   <Icon aria-hidden="true" className="size-4" />{label}
                 </Link>
               ))}
@@ -95,12 +102,12 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
           </AppDialog></div>
         </header>
         <NotificationCenter onOpenChange={setNotificationsOpen} open={notificationsOpen}/>
-        <main className="page-frame px-4 py-6 pb-24 sm:px-6 lg:px-7 lg:py-8 lg:pb-10">
+        <main className="page-frame min-w-0 px-4 py-6 pb-24 sm:px-6 lg:px-7 lg:py-8 lg:pb-10">
           {logoutError && <p className="mb-4 rounded-xl bg-destructive/5 p-3 text-sm text-destructive" role="alert">{logoutError}</p>}
           {children}
         </main>
         <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-card/95 px-2 py-2 backdrop-blur-lg lg:hidden">
-          {primaryLinks.slice(0, 3).map(({ to, label, icon: Icon }) => (
+          {mobileLinks.slice(0, 3).map(({ to, label, icon: Icon }) => (
             <Link aria-current={location.pathname.startsWith(to) ? "page" : undefined} className={`mobile-nav-link ${location.pathname.startsWith(to) ? "mobile-nav-link-active" : ""}`} key={to} to={to}>
               <Icon aria-hidden="true" className="size-5" /><span>{label}</span>
             </Link>

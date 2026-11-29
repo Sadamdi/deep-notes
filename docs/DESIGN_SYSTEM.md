@@ -27,6 +27,7 @@ CLI (`pnpm dlx shadcn@latest add <component>` from `frontend/`); do not hand-edi
 | `warning` | "not found in the sources" and partial states |
 | `navy`, `mint`, `teal`, `coral` | Deep Notes brand surfaces, accents, and game feedback |
 | `rail-foreground` | High-contrast icon, border, and tooltip color on the desktop navigation rail |
+| `rail-active-home`, `rail-active-discover`, `rail-active-workspace`, `rail-active-game`, `rail-active-studio`, `rail-active-profile` | Per-route Figma active fills for the floating desktop navigation rail |
 | `auth-surface`, `auth-subtle-foreground`, `auth-field-surface`, `auth-outline-border` | Authentication screen background, supporting text, fields, and secondary action outline |
 | `auth-panel-gradient`, `auth-panel-radius`, `auth-control-radius` | Figma authentication artwork panel and controls |
 | `radius` (0.625rem base) | corner radius; `rounded-sm/md/lg/xl` derive from it |
@@ -42,6 +43,7 @@ CLI (`pnpm dlx shadcn@latest add <component>` from `frontend/`); do not hand-edi
 | Contribution and group views | member activity, progress, gaps, assignments, and text values from existing group endpoints |
 | Quiz and game screens | one active question at a time, keyboard-operable navigation, preserved answers, server-grounded feedback, and a result summary |
 | Shared app/public layouts | responsive desktop navigation, phone menu/bottom bar, consistent page states and protected route shell |
+| Brand wordmark | supplied Deep Notes “Study Together” artwork appears in the top area of public, account, workspace, and recovery screens |
 | Workspace notes/discussion and Studio editor | reusable local-first forms; device-only behavior is stated in the UI |
 | Source scope picker | per-notebook choice of all ready sources or an explicit subset; shared across ask, companion, quiz, game, and writing assistance |
 | Workspace invite dialog | owner adds an accepted friend or registered email, chooses viewer/editor role, or creates a role-matched invite link |
@@ -58,7 +60,7 @@ CLI (`pnpm dlx shadcn@latest add <component>` from `frontend/`); do not hand-edi
 | Route recovery | not-found and render-error screens provide back/home/retry actions and a Bubi SVG with an independent waving arm |
 | Home learning panel | server-backed resume destination, shared streak card, and up to three account workspaces; loading and failure states do not imply that a user has no workspaces |
 | Discover controls and cards | server-backed title search, topic filters, keyboard `/` focus, local result sorting, and category-colored workspace covers |
-| Desktop navigation rail | navy icon rail with accessible route names, hover/focus labels, and a visible keyboard focus ring |
+| Desktop navigation rail | floating navy icon rail with the six original Figma icon pairs, route-specific active fills, accessible route names, hover/focus labels, and a visible keyboard focus ring; friends and notifications stay in the top action area |
 
 Character reactions are short state changes: some move Bubi's head, and the greeting/error pose moves only its separate arm layer. Decorative bubbles use a low-amplitude drift, while the landing/auth head entrance runs once. `prefers-reduced-motion` disables these effects and keeps all copy and controls visible. Loading uses a short finite thinking motion, not a loop. The existing streak SVG tiers get a short celebration only after server stats confirm an increase. Explanation text, citations, streak counts, and game/quiz results never depend on animation. Shared buttons provide a small pressed response, and page headings enter softly; both respect the reduced-motion preference. Cards reveal once when they enter the viewport; unsupported observers use scroll/resize checks and reduced-motion users see the settled content immediately.
 

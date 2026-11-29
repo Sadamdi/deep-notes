@@ -99,10 +99,17 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     element.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 60);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xa58f74, 2));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-    sun.position.set(3, 6, 4);
+    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x8d7357, 1.55));
+    const sun = new THREE.DirectionalLight(0xffe9c8, 2.1);
+    sun.position.set(3.5, 7, 4.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(window.innerWidth < 700 ? 1024 : 2048);
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 2, far: 18 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.025;
     scene.add(sun);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const add = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, parent: THREE.Object3D = scene) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
@@ -152,6 +159,12 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     teacher.position.set(-2.9, 0, -1.6);
     teacher.rotation.y = 0.5;
     scene.add(teacher);
+
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || object === slate) return;
+      object.castShadow = object !== floor && object !== wall;
+      object.receiveShadow = true;
+    });
 
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = element;

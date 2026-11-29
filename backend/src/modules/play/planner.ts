@@ -42,6 +42,32 @@ export function chooseTypes(rounds: number, mode: "solo" | "duel" | "group", all
   return out;
 }
 
+/** The gateway gives a request 100 seconds, so a session must be ready well before that. */
+export const ROUND_DEADLINE_MS = 40_000;
+export const LAST_CHANCE_MS = 35_000;
+
+/**
+ * Waits for the tasks, but not forever: after `softMs` the finished, useful results are enough. If none is useful yet,
+ * waits for the first useful one, at most `hardMs` longer. Late tasks are ignored.
+ */
+export async function settleWithin<T>(tasks: Promise<T>[], useful: (value: T) => boolean, softMs: number, hardMs: number): Promise<T[]> {
+  const done: (T | undefined)[] = tasks.map(() => undefined);
+  const tracked = tasks.map((task, index) => task.then((value) => { done[index] = value; return value; }));
+  const ready = () => done.filter((value): value is T => value !== undefined && useful(value));
+  const timers: NodeJS.Timeout[] = [];
+  const after = (ms: number) => new Promise<void>((resolve) => { timers.push(setTimeout(resolve, ms)); });
+  try {
+    await Promise.race([Promise.allSettled(tracked), after(softMs)]);
+    if (ready().length === 0) {
+      const first = Promise.any(tracked.map(async (task) => { const value = await task; if (!useful(value)) throw new Error("empty"); return value; }));
+      await Promise.race([first.catch(() => undefined), after(hardMs)]);
+    }
+  } finally {
+    timers.forEach(clearTimeout);
+  }
+  return ready();
+}
+
 async function weakTopics(notebookId: string): Promise<string[]> {
   const rows = await (await getDb()).query<{ topic: string }>(
     `WITH items AS (SELECT r->>'topic' AS topic, (r->>'correct')::boolean AS correct FROM quiz_attempts a, jsonb_array_elements(a.results) r WHERE a.notebook_id = $1)
@@ -58,8 +84,7 @@ export async function planSession(notebookId: string, input: CreateSessionInput)
   const types = chooseTypes(input.rounds, input.mode, input.gameTypes);
   const sourceOpts = { sourceIds: input.sourceIds };
 
-  const built = await Promise.all(
-    types.map(async (type, index) => {
+  const tasks = types.map(async (type, index) => {
       // rounds 2 and 4 (index 1 and 3) practise the weakest topics when known
       const topic = gaps.length && (input.focusTopic || index === 1 || index === 3) ? gaps[index === 3 ? Math.min(1, gaps.length - 1) : 0]! : undefined;
       let actual: GameType = type;
@@ -69,10 +94,9 @@ export async function planSession(notebookId: string, input: CreateSessionInput)
         items = await generateRoundItems(notebookId, "mcq", { ...sourceOpts, topic }).catch(() => [] as GameItem[]);
       }
       return { index, type: actual, topic: topic ?? null, items };
-    }),
-  );
-  const usable = built.filter((r) => r.items.length > 0);
-  if (usable.length === 0) throw new AppError("CONFLICT", "Not enough material to build a session: add more sources first");
+  });
+  const usable = await settleWithin(tasks, (round) => round.items.length > 0, ROUND_DEADLINE_MS, LAST_CHANCE_MS);
+  if (usable.length === 0) throw new AppError("CONFLICT", "Not enough material to build a session, or the AI is slow right now. Try again, or add more sources.");
   return usable.map((r, i) => ({ index: i, type: r.type, topic: r.topic, timeLimitSec: TIME_LIMIT_SEC[r.type], items: r.items, cue: INTRO[r.type] }));
 }
 

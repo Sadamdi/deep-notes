@@ -44,7 +44,7 @@ export function WorkspaceWorldPage() {
 
   return (
     <div className="space-y-5">
-      <PageTitle eyebrow={notebook.data.title} title="Ruang 3D" description="Jalan dengan WASD atau tombol panah, atau klik lantai. Dekati sebuah sudut lalu tekan E untuk membukanya." />
+      <PageTitle eyebrow={notebook.data.title} title="Ruang 3D" description="WASD atau panah untuk jalan, spasi untuk lompat, seret untuk memutar kamera, klik Bubi untuk ngobrol, E untuk masuk." />
       <WorkspaceTabs notebookId={notebookId} />
       {failed ? (
         <p className="rounded-2xl bg-muted p-4 text-sm">Perangkat ini tidak bisa menampilkan 3D. Pakai tombol di bawah untuk membuka tiap bagian.</p>

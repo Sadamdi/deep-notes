@@ -1,25 +1,38 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
-import { Footprints, Maximize2, Minimize2 } from "lucide-react";
-import type { NotebookMember } from "@deep-notes/shared";
+import { Footprints, Maximize2, Minimize2, RotateCcw, RotateCw, X } from "lucide-react";
+import type { DiscussionResponse, GameSession, GroupContributions, KnowledgeGaps, NotebookMember, WorkspaceNoteResponse } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, PageTitle } from "@/components/shared/PageStates";
 import { WorkspaceTabs } from "@/components/shared/WorkspaceTabs";
 import { useAuthMe } from "@/features/auth/useAuth";
-import { useNotebook } from "@/features/notebooks/queries";
+import { useNotebook, useSources } from "@/features/notebooks/queries";
 import type { WorldHandle } from "@/features/world/WorldScene";
 import { stationHref, STATIONS, type Station } from "@/features/world/worldLayout";
 import { api } from "@/lib/api";
-import { StationPanel } from "@/features/world/StationPanel";
+import { BookReader } from "@/features/world/BookReader";
+import { RoomScreen } from "@/features/world/RoomScreen";
+import { suggestStudy } from "@/features/world/recommend";
 
 const WorldScene = lazy(() => import("@/features/world/WorldScene"));
+const LessonStage = lazy(() => import("@/features/world/LessonStage"));
 
 export function WorkspaceWorldPage() {
   const { notebookId = "" } = useParams();
   const navigate = useNavigate();
   const notebook = useNotebook(notebookId);
   const auth = useAuthMe();
+  const sources = useSources(notebookId);
+  const notes = useQuery({ queryKey: ["notebooks", notebookId, "room", "notes"], queryFn: () => api<WorkspaceNoteResponse[]>(`/notebooks/${notebookId}/notes`), enabled: Boolean(notebookId) });
+  const talk = useQuery({ queryKey: ["notebooks", notebookId, "room", "discussion"], queryFn: () => api<DiscussionResponse>(`/notebooks/${notebookId}/discussion`), enabled: Boolean(notebookId) });
+  const contributions = useQuery({ queryKey: ["notebooks", notebookId, "room", "contributions"], queryFn: () => api<GroupContributions>(`/notebooks/${notebookId}/contributions`), enabled: Boolean(notebookId) });
+  const [picked, setPicked] = useState("");
+  const [lesson, setLesson] = useState(false);
+  const [screen, setScreen] = useState<{ href: string; title: string } | null>(null);
+  const [gameError, setGameError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const gaps = useQuery({ queryKey: ["notebooks", notebookId, "gaps"], queryFn: () => api<KnowledgeGaps>(`/notebooks/${notebookId}/gaps`), enabled: Boolean(notebookId) });
   const members = useQuery({ queryKey: ["notebooks", notebookId, "members"], queryFn: () => api<NotebookMember[]>(`/notebooks/${notebookId}/members`), enabled: Boolean(notebookId) });
   const [near, setNear] = useState<Station | null>(null);
   const [follow, setFollow] = useState(true);
@@ -50,31 +63,66 @@ export function WorkspaceWorldPage() {
   const go = (station: Station) => navigate(stationHref(notebookId, station));
   const hasDoor = (station: Station) => station.key === "game" || station.key === "companion";
   // every corner first brings the camera over; rooms with a door are walked into
+  const isLesson = (station: Station) => station.key === "companion" || station.key === "class";
   const open = (station: Station) => {
     if (failed || !handle.current) return go(station);
     setPanel(null);
+    setPicked("");
+    setScreen(null);
     handle.current.leave();
     if (hasDoor(station)) {
       handle.current.enter(station);
       return;
     }
+    if (isLesson(station)) return setLesson(true);
     handle.current.focus(station);
     setPanel(station);
   };
-  const entered = (station: Station) => { handle.current?.focus(station); setPanel(station); };
-  const leave = () => { setPanel(null); handle.current?.leave(); };
+  const entered = (station: Station) => {
+    if (isLesson(station)) return setLesson(true);
+    handle.current?.focus(station);
+    setPanel(station);
+  };
+  const leave = () => { setPanel(null); setPicked(""); setScreen(null); handle.current?.leave(); };
+  const startGame = async (type?: string) => {
+    if (starting) return;
+    setStarting(true);
+    setGameError("");
+    const suggestion = suggestStudy(gaps.data?.gaps ?? []);
+    try {
+      const session = await api<GameSession>(`/notebooks/${notebookId}/sessions`, { method: "POST", body: JSON.stringify({ mode: "solo", rounds: 3, ...(type ? { gameTypes: [type] } : suggestion.gameTypes ? { gameTypes: suggestion.gameTypes, focusTopic: suggestion.topic } : {}) }) });
+      setScreen({ href: `/game/${notebookId}/sessions/${session.id}`, title: "Arena game" });
+    } catch (error) {
+      setGameError(error instanceof Error ? error.message : "Sesi belum bisa dibuat.");
+    } finally {
+      setStarting(false);
+    }
+  };
+  const pick = (id: string) => (id.startsWith("game:") ? void startGame(id.slice(5)) : setPicked(id));
+  const content = {
+    sources: (sources.data ?? []).filter((source) => source.status === "ready").map((source) => ({ id: source.id, title: source.title, kind: source.kind })),
+    notes: (Array.isArray(notes.data) ? notes.data : []).map((note) => ({ id: note.id, title: note.title })),
+    messages: (talk.data?.messages ?? []).map((message) => ({ id: message.id, author: message.authorName, body: message.body })),
+    members: (contributions.data?.members ?? []).map((member) => ({ name: member.name, score: member.sourcesAdded + member.questionsAsked + member.quizzesTaken + member.assignmentsDone })),
+  };
+  const pickedTitle = content.sources.find((source) => source.id === picked)?.title;
   const friends = members.data.filter((member) => member.id !== auth.data?.id).map((member) => member.name);
 
   return (
     <div className="space-y-5">
       <PageTitle eyebrow={notebook.data.title} title="Ruang 3D" description="WASD atau panah untuk jalan, spasi untuk lompat, seret untuk memutar kamera, klik Bubi untuk ngobrol, E untuk masuk." />
       <WorkspaceTabs notebookId={notebookId} />
+      {lesson && (
+        <Suspense fallback={<LoadingState label="Memasuki kelas…" />}>
+          <LessonStage notebookId={notebookId} onLeave={() => { setLesson(false); leave(); }} sources={content.sources} />
+        </Suspense>
+      )}
       {failed ? (
         <p className="rounded-2xl bg-muted p-4 text-sm">Perangkat ini tidak bisa menampilkan 3D. Pakai tombol di bawah untuk membuka tiap bagian.</p>
       ) : (
-        <div className={wide ? "fixed inset-0 z-50 bg-secondary" : "relative h-[68vh] min-h-96 overflow-hidden rounded-3xl border"}>
+        <div data-world className={wide ? "fixed inset-0 z-50 bg-secondary" : "relative h-[68vh] min-h-96 overflow-hidden rounded-3xl border"}>
           <Suspense fallback={<LoadingState label="Membangun ruangan…" />}>
-            <WorldScene follow={follow} friends={friends} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} />
+            <WorldScene content={content} follow={follow} onPick={pick} friends={friends} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} />
           </Suspense>
           <Button className="absolute left-3 top-3 z-10" onClick={toggleWide} size="sm" type="button" variant="outline">{wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{wide ? "Kecilkan" : "Layar penuh"}</Button>
           {wide && (
@@ -82,7 +130,22 @@ export function WorkspaceWorldPage() {
               {STATIONS.map((station) => <Button key={station.key} onClick={() => open(station)} size="sm" type="button" variant="outline">{station.label}</Button>)}
             </nav>
           )}
-          {panel && <StationPanel key={panel.key} notebookId={notebookId} onClose={leave} role={notebook.data.role} station={panel} />}
+          <div className="absolute right-3 top-3 z-10 flex gap-2">
+            <Button aria-label="Putar kamera ke kiri" onClick={(event) => event.currentTarget.closest("[data-world]")?.querySelector("canvas")?.parentElement?.dispatchEvent(new CustomEvent("world-rotate", { detail: 0.6 }))} size="icon" type="button" variant="outline"><RotateCcw aria-hidden="true" /></Button>
+            <Button aria-label="Putar kamera ke kanan" onClick={(event) => event.currentTarget.closest("[data-world]")?.querySelector("canvas")?.parentElement?.dispatchEvent(new CustomEvent("world-rotate", { detail: -0.6 }))} size="icon" type="button" variant="outline"><RotateCw aria-hidden="true" /></Button>
+          </div>
+          {panel && !screen && (
+            <div aria-label={panel.label} className={`world-room absolute inset-x-2 ${wide ? "bottom-16" : "bottom-3"} z-10 mx-auto flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-2 rounded-full border-2 border-white/70 bg-navy/90 px-4 py-2 text-sm text-white shadow-xl`} role="region">
+              <strong>{panel.label}</strong>
+              <span className="text-white/80">{panel.key === "learn" ? "Klik sebuah buku untuk membacanya" : panel.key === "game" ? (starting ? "Menyiapkan sesi…" : "Klik kubus permainan") : panel.hint}</span>
+              {panel.key === "game" && <Button disabled={starting} onClick={() => void startGame()} size="sm" type="button" variant="secondary">Pilihan Bubi</Button>}
+              {panel.key !== "game" && <Button onClick={() => setScreen({ href: stationHref(notebookId, panel), title: panel.label })} size="sm" type="button" variant="secondary">{panel.key === "learn" ? "Unggah materi" : "Buka layar"}</Button>}
+              <Button aria-label="Kembali ke ruangan" onClick={leave} size="icon" type="button" variant="ghost"><X aria-hidden="true" /></Button>
+              {gameError && <span className="w-full text-center text-warning" role="alert">{gameError}</span>}
+            </div>
+          )}
+          {panel?.key === "learn" && picked && pickedTitle && <BookReader notebookId={notebookId} onClose={() => setPicked("")} sourceId={picked} title={pickedTitle} />}
+          {screen && <RoomScreen href={screen.href} onClose={() => setScreen(null)} title={screen.title} />}
         </div>
       )}
       <div aria-live="polite" className="flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3">

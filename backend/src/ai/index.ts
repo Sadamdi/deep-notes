@@ -91,7 +91,7 @@ export function createRealAi(): AiProvider {
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: user }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }, { "x-goog-api-key": key });
+        }, { "x-goog-api-key": key }, 30_000);
         const text = j.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
         if (!text) throw new HttpError(502, "empty Gemini response");
         return text;
@@ -110,6 +110,7 @@ export function createRealAi(): AiProvider {
       `${env.OPENAI_COMPAT_BASE_URL.replace(/\/$/, "")}/chat/completions`,
       { model: fallbackModel, temperature: 0.2, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
       { Authorization: `Bearer ${env.OPENAI_COMPAT_API_KEY}` },
+      35_000,
     );
     return j.choices?.[0]?.message?.content ?? "";
   }

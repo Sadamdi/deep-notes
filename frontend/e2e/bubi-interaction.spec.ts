@@ -164,6 +164,7 @@ test.describe("Bubi motion evidence · fixture API", () => {
     const diagnostics = captureDiagnostics(page);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => window.localStorage.setItem("deep-notes:bubi3d", "on"));
     await mockCompanion(page);
     await page.goto(`/workspaces/${notebookId}/companion`);
     await expect(page.getByRole("heading", { name: "Belajar bareng Bubi" })).toBeVisible();

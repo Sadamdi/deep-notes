@@ -52,7 +52,7 @@ NARRATION = {
     "home": "In Deep Notes, a group shares one notebook for each course, and everyone adds sources.",
     "ask": "Ask a question. Bubi, the study companion, answers only from those sources, and shows where the answer came from. If it is not there, Bubi says so.",
     "map": "A concept map shows how the topics connect.",
-    "class": "In the 3D study room, you walk with Bubi to each part of your workspace.",
+    "class": "In the 3D study room, walk with Bubi, step through a door, and pick how to learn.",
     "game": "The same notes become games, with scores and explanations.",
     "team": "The group board shows who contributed, and which topics are still weak.",
     "discuss": "Members can discuss, and keep notes beside their sources.",
@@ -112,6 +112,10 @@ def narrate():
             # trim silence at both ends, then bring every line to the same loudness
             trim = "silenceremove=start_periods=1:start_threshold=-50dB"
             ffmpeg("-i", str(raw), "-af", f"{trim},areverse,{trim},areverse,loudnorm=I=-16:TP=-1.5", "-ar", str(SR), "-ac", "1", str(spoken))
+            # normal speech is 2 to 3 words a second; a much longer take is a model glitch
+            if seconds_of(spoken) > len(line.split()) / 1.6 + 3:
+                spoken.unlink()
+                raise SystemExit(f"narration for '{name}' came out too long; run again")
             note.write_text(line, encoding="utf-8")
             print("voice", name, f"{seconds_of(spoken):.1f} s", flush=True)
         pads[name] = (0.7, 1.4) if name in ("crew", "status", "end") else (0.4, 0.4)
@@ -253,8 +257,14 @@ def capture():
                 snap("class", DUR["class"] / 36)
                 page.wait_for_timeout(90)
 
-        walk("Rak materi", 14)
-        walk("Arena game", 22)
+        walk("Rak materi", 12)
+        walk("Arena game", 18)
+        page.get_by_role("region", name="Ruang game").wait_for()
+        page.wait_for_timeout(2500)
+        scroll_to(page.get_by_role("region", name="Ruang game"), 150)
+        for _ in range(10):
+            snap("class", DUR["class"] / 36)
+            page.wait_for_timeout(90)
 
         # A real duel with two demo accounts: the second player answers first, which reveals the answer key,
         # so the recorded player can show a correct round.

@@ -30,3 +30,6 @@ Setiap halaman layar dibaca dari atas ke bawah dalam enam langkah:
 Total 56 scene animasi per layar ditambah 22 pose aksi maskot.
 
 Status: wireframe dan hi-fi awal, belum diuji dengan pengguna; persona masih hipotesis. Maskot adalah sketsa 2D; nama Kiko, Mimi, Bobo placeholder. Label hijau di layar berarti backend siap, jingga berarti belum. Dibuat lewat `figcraft-cli run` dari skrip di workspace (`agents/work/2026-11-24-figcraft/`).
+
+## Alur Ruang 3D
+[deep-notes-ruang-3d-flow.figcraft](deep-notes-ruang-3d-flow.figcraft): alur masuk ruangan dan tangkapan layar jadi (29 Nov 2026).

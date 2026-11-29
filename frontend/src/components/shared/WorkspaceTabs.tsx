@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router";
 
 const items = [
   { key: "learn", label: "Belajar", path: "" },
+  { key: "world", label: "Ruang 3D", path: "/world" },
   { key: "companion", label: "Belajar dengan Bubi", path: "/companion" },
   { key: "team", label: "Ruang kelompok", path: "/team" },
   { key: "discussion", label: "Diskusi", path: "/discussion" },

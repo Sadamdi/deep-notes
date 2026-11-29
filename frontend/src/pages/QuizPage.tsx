@@ -110,7 +110,7 @@ export function QuizPage() {
         <PageTitle eyebrow="Hasil latihan" title="Sesi selesai!" description={`${result.score} dari ${result.total} jawaban benar. Pelajari kembali penjelasan dan materi yang dirujuk.`} action={<div className="flex flex-wrap gap-2">{quiz.kind !== "practice" && <QuizScoreboardDialog notebookId={notebookId} quizId={quizId}/>}<Button onClick={() => navigate(`/game/${notebookId}`)}><ArrowLeft aria-hidden="true" />Kembali ke game</Button></div>} />
         <section aria-label="Ringkasan hasil kuis" className="overflow-hidden rounded-3xl bg-navy p-5 text-white sm:p-7">
           <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-            <BubiMascot animation={resultReaction.animation} animationKey={result.attemptId} className="mx-auto h-28 w-auto sm:mx-0" decorative emotion={resultReaction.emotion} />
+            <BubiMascot three animation={resultReaction.animation} animationKey={result.attemptId} className="mx-auto h-28 w-auto sm:mx-0" decorative emotion={resultReaction.emotion} />
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl bg-white/10 p-4 sm:col-span-3"><p className="text-xs font-semibold uppercase tracking-wide text-white/70">Nilai latihan</p><p className="mt-1 text-4xl font-extrabold">{Math.round((result.score / result.total) * 100)}%</p><p className="mt-1 text-sm text-white/75">{result.score} dari {result.total} jawaban tepat · kuis memakai sumber workspace ini.</p></div>
               <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">Benar</p><p className="mt-1 text-xl font-bold">{result.score}</p></div>

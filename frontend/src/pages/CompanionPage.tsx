@@ -131,7 +131,7 @@ export function CompanionPage() {
           </div> : performance ? <>
             <div className={`rounded-3xl p-5 sm:p-6 ${performance.grounded ? "bg-secondary/70" : "bg-warning/30"}`}>
               <div className="flex items-center gap-4">
-                <BubiMascot animationKey={activeBeat ? `${performance.id}:${activeBeat.index}` : performance.id} emotion={activeBeat?.emotion} animation={citationAnimation} availableAnimations={selectedMascot?.animations ?? []} className="h-24 w-auto" decorative speaking={speechState.beatIndex === activeBeatIndex} />
+                <BubiMascot animationKey={activeBeat ? `${performance.id}:${activeBeat.index}` : performance.id} emotion={activeBeat?.emotion} animation={citationAnimation} availableAnimations={selectedMascot?.animations ?? []} className="h-40" three decorative speaking={speechState.beatIndex === activeBeatIndex} />
                 <div>
                   <h2 className="font-bold text-navy">{performance.grounded ? "Penjelasan dari materi" : "Topik belum ditemukan"}</h2>
                   <p className="text-xs text-muted-foreground">{performance.grounded ? `${performance.beats.length} bagian penjelasan` : "Tambahkan sumber yang membahas topik ini."}</p>

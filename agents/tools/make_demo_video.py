@@ -184,7 +184,8 @@ def capture():
                 api("POST", "/auth/login", {"email": email, "password": password}, other)
                 api("POST", f"/invites/{token}/accept", None, other)
                 other.close()
-        source = api("GET", f"/notebooks/{notebook}/sources")[0]["id"]
+        sources = api("GET", f"/notebooks/{notebook}/sources")
+        source = next((s["id"] for s in sources if s["title"].startswith("Catatan Jaringan")), sources[0]["id"])
         base = f"{APP}/workspaces/{notebook}"
         clips = {}
 
@@ -256,7 +257,7 @@ def capture():
 
         # A real duel with two demo accounts: the second player answers first, which reveals the answer key,
         # so the recorded player can show a correct round.
-        game = api("POST", f"/notebooks/{notebook}/sessions", {"mode": "duel", "rounds": 3, "gameTypes": ["mcq"]})
+        game = api("POST", f"/notebooks/{notebook}/sessions", {"mode": "duel", "rounds": 3, "gameTypes": ["mcq"], "sourceIds": [source]})
         other = browser.new_context()
         api("POST", "/auth/login", {"email": accounts[1][0], "password": accounts[1][1]}, other)
         sid = game["id"]
@@ -312,10 +313,10 @@ def capture():
         art = browser.new_page(viewport={"width": 700, "height": 700})
         art.set_content(f'<body style="margin:0;background:transparent"><img id="m" src="{APP}/assets/bubi-semangat.svg" style="height:640px"></body>')
         art.wait_for_function("document.getElementById('m').complete")
-        art.locator("#m").screenshot(path=str(SHOTS / "bubi.png"), omit_background=True)
+        art.screenshot(path=str(SHOTS / "bubi.png"), omit_background=True, clip=art.locator("#m").evaluate("e => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }"), timeout=150_000)
         art.set_content(f'<body style="margin:0;background:transparent"><img id="m" src="{APP}/assets/bubi-sedih.svg" style="height:640px"></body>')
         art.wait_for_function("document.getElementById('m').complete")
-        art.locator("#m").screenshot(path=str(SHOTS / "bubi-sad.png"), omit_background=True)
+        art.screenshot(path=str(SHOTS / "bubi-sad.png"), omit_background=True, clip=art.locator("#m").evaluate("e => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }"), timeout=150_000)
         browser.close()
     (SHOTS / "clips.json").write_text(json.dumps(clips), encoding="utf-8")
 
@@ -522,7 +523,7 @@ for (var i=0;i<SCENES.length;i++){
     text(c,s.eyebrow,28,light?TEAL:MINT,90,330,{at:0.25,tracking:120});
     text(c,s.head,62,light?NAVY:WHITE,87,420,{at:0.45,leading:76});
     text(c,s.sub,31,light?MUTED:MINT,90,625,{at:0.95,bold:false,leading:46});
-    text(c,"Local build \u00b7 synthetic sample material \u00b7 interface in Indonesian",22,light?MUTED:MINT,90,60,{at:0.6,bold:false});
+    text(c,"Local build \u00b7 sample material: team notes, Wikipedia (CC BY-SA), PLOS (CC BY) \u00b7 interface in Indonesian",22,light?MUTED:MINT,90,60,{at:0.6,bold:false});
   } else if (s.id==="status"){
     solid(c,DEEP,"bg"); dot(c,TEAL,820,1820,80,1720,170,20);
     text(c,"WHERE WE ARE",32,MINT,140,150,{at:0.15,tracking:120});

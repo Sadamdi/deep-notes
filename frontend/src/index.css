@@ -1402,3 +1402,7 @@
   background-color: currentcolor;
   mask: url("/assets/deep-notes-logo.svg") center / contain no-repeat;
 }
+
+/* The 3D Bubi animates itself, so the SVG body keyframes must not move its canvas too. */
+.bubi-mascot-art--3d { display: block; width: auto !important; aspect-ratio: 1 / 1; }
+.bubi-mascot-motion__pose[data-3d] { animation: none !important; transform: none !important; }

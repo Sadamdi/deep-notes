@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { buildStationScene, type RoomContent, type StationScene } from "./stationScene";
+import { OBSTACLES, pushOut } from "./worldLayout";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
 export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void };
@@ -139,10 +140,18 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xdff3ee);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a27f, 1.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-    sun.position.set(4, 9, 6);
+    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9c805c, 1.4));
+    const sun = new THREE.DirectionalLight(0xffe9c8, 2.3);
+    sun.position.set(5, 10, 6);
+    sun.castShadow = true;
+    // a small screen gets a lighter shadow map
+    sun.shadow.mapSize.setScalar(window.innerWidth < 700 ? 1024 : 2048);
+    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 4, far: 24 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.025;
     scene.add(sun);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const still = new THREE.Group();
     const floor = box(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2, 0xe8c99b, 0, -0.1, 0);
@@ -171,6 +180,11 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       doors.set(station.key, door);
     }
 
+    const shade = (root: THREE.Object3D) => root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || (object.material as THREE.Material).transparent) return;
+      object.castShadow = object !== floor;
+      object.receiveShadow = true;
+    });
     const tags: { element: HTMLElement; anchor: () => THREE.Vector3 }[] = [];
     const tag = (text: string, className: string, anchor: () => THREE.Vector3) => {
       const node = document.createElement("span");
@@ -214,6 +228,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let jump = 0;
     let airborne = 0;
     let chatting = 0;
+    shade(scene);
     const keys = new Set<string>();
     let target: { x: number; z: number; open?: Station } | null = null;
     let near: Station | null = null;
@@ -237,6 +252,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         closeUp = station;
         show = { scene: buildStationScene(station, live.current.content), at: performance.now() / 1000 };
         scene.add(show.scene.group);
+        shade(show.scene.group);
         me.root.visible = false;
         bubi.visible = false;
         others.forEach((friend) => { friend.root.visible = false; });
@@ -400,7 +416,12 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       velocity.y += ((dz / length) * 4.2 - velocity.y) * ease;
       const moving = velocity.length() > 0.35;
       if (moving) {
-        const next = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
+        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.55 })), { x: bubi.position.x, z: bubi.position.z, r: 0.6 }];
+        const free = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
+        // the door walk goes through its frame on purpose
+        const next = entry ? free : pushOut(free.x, free.z, [...OBSTACLES, ...people]);
+        // a tap target that sits inside something is reached when the walker can get no closer
+        if (target && Math.hypot(next.x - position.x, next.z - position.z) < delta * 0.6) target = null;
         position.x = next.x;
         position.z = next.z;
         turnTo(me.root, velocity.x, velocity.y, delta);
@@ -411,7 +432,14 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         jump = airborne === 0 ? 0 : jump - 13 * delta;
       }
       position.y = airborne > 0 ? airborne : moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
-      others.forEach((friend, index) => { friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6; });
+      others.forEach((friend, index) => {
+        // friends breathe, wave now and then, and turn their heads towards you when you come close
+        friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6;
+        friend.root.position.y = Math.max(0, Math.sin(time * 2 + index)) * 0.025;
+        const dx = position.x - friend.root.position.x;
+        const dz = position.z - friend.root.position.z;
+        if (Math.hypot(dx, dz) < 2.6) turnTo(friend.root, dx, dz, delta * 0.4);
+      });
 
       const found = nearestStation(position.x, position.z);
       if (found !== near) { near = found; live.current.onNear(found); }
@@ -446,13 +474,21 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         const speed = live.current.follow ? 3.2 : 1.7;
         bubi.position.x += (gx / length) * speed * delta;
         bubi.position.z += (gz / length) * speed * delta;
+        if (!closeUp) {
+          const solid = pushOut(bubi.position.x, bubi.position.z, OBSTACLES);
+          bubi.position.x = solid.x;
+          bubi.position.z = solid.z;
+        }
         turnTo(bubi, gx, gz, delta);
       } else {
-        turnTo(bubi, position.x - bubi.position.x, position.z - bubi.position.z, delta * 0.4);
+        // standing still, Bubi turns to face you; while chatting it faces the camera so you see its face
+        const toX = time < chatting ? camera.position.x - bubi.position.x : position.x - bubi.position.x;
+        const toZ = time < chatting ? camera.position.z - bubi.position.z : position.z - bubi.position.z;
+        turnTo(bubi, toX, toZ, delta * 0.6);
       }
       if (time - act.at > GESTURE_SECONDS + 1.5) act = { clip: IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)]!, at: time };
       const wanted = walking
-        ? { ...poseFor("idle", 0, time), step: Math.sin(time * 10) * 0.6, lift: Math.abs(Math.sin(time * 10)) * 0.12, leftForward: Math.sin(time * 10) * 0.6, rightForward: -Math.sin(time * 10) * 0.6 }
+        ? { ...poseFor("idle", 0, time), step: Math.sin(time * 9) * 0.75, lift: Math.abs(Math.sin(time * 9)) * 0.16, stretch: 0.95 + Math.abs(Math.sin(time * 9)) * 0.09, sway: Math.sin(time * 9) * 0.13, lean: 0.14, leftForward: Math.sin(time * 9) * 0.75, rightForward: -Math.sin(time * 9) * 0.75 }
         : poseFor(act.clip, time - act.at, time);
       for (const key of Object.keys(pose) as (keyof Pose)[]) pose[key] = THREE.MathUtils.damp(pose[key], wanted[key], 11, delta);
       apply(rig, { ...pose, slide: 0 });

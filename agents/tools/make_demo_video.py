@@ -47,12 +47,12 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 NARRATION = {
     "hook": "Your exam is next week. Your notes are everywhere. And can you trust what the AI just told you?",
     "title": "Meet Deep Notes, a shared AI notebook for student study groups, for Smarter Campus and Learning.",
-    "crew": "We are team Aku Nak Menang Hackathon. Adam builds the backend. Maul and Ulin build and test the frontend. And Alya creates the design and animation.",
+    "crew": "We are team Aku Nak Menang Hackathon. Adam leads as project manager and builds the backend. Maul and Ulin build and test the frontend. And Alya creates the design and animation.",
     "problem": "Study groups keep slides, PDFs and chats in different places. In our small survey, all six students check AI answers against their lecture slides.",
     "home": "In Deep Notes, a group shares one notebook for each course, and everyone adds sources.",
     "ask": "Ask a question. Bubi, the study companion, answers only from those sources, and shows where the answer came from. If it is not there, Bubi says so.",
     "map": "A concept map shows how the topics connect.",
-    "class": "In Bubi's classroom, students explore those topics on the board.",
+    "class": "In the 3D study room, you walk with Bubi to each part of your workspace.",
     "game": "The same notes become games, with scores and explanations.",
     "team": "The group board shows who contributed, and which topics are still weak.",
     "discuss": "Members can discuss, and keep notes beside their sources.",
@@ -70,8 +70,8 @@ SCENES = [
     {"id": "home", "dur": 8, "eyebrow": "OUR SOLUTION", "head": "One shared\nnotebook.", "sub": "A group keeps one notebook per\ncourse. Invite members, add\nsources together."},
     {"id": "ask", "dur": 14, "eyebrow": "ASK", "head": "Answers from\nyour sources.", "sub": "Ask anything. Bubi answers only\nfrom the group's material and\nshows where it came from."},
     {"id": "map", "dur": 7, "eyebrow": "SEE IT", "head": "A concept map\nfor each source.", "sub": "Topics and how they connect,\nlinked back to the pages."},
-    {"id": "class", "dur": 10, "eyebrow": "LEARN WITH BUBI", "head": "A classroom\nyou can explore.", "sub": "Pick a topic on the board and\nBubi shows its connections."},
-    {"id": "game", "dur": 12, "eyebrow": "PRACTICE", "head": "Games made from\nthe same notes.", "sub": "Solo, duel, or group rounds,\nscored with explanations."},
+    {"id": "class", "dur": 10, "eyebrow": "LEARN WITH BUBI", "head": "A study room\nyou can walk in.", "sub": "Walk with Bubi between sources,\ngames and group work."},
+    {"id": "game", "dur": 12, "eyebrow": "PRACTICE", "head": "Games made from\nthe same notes.", "sub": "Solo, duel, or group rounds,\nscored with explanations.\n\nScripted demo answers."},
     {"id": "team", "dur": 7, "eyebrow": "TOGETHER", "head": "Everyone's work\nis visible.", "sub": "Contributions, quiz progress,\nweak topics and tasks."},
     {"id": "discuss", "dur": 9, "eyebrow": "DISCUSS", "head": "Notes and talk\nin one place.", "sub": "Members discuss next to their\nsources and keep notes\nlinked to pages."},
     {"id": "status", "dur": 15},
@@ -241,19 +241,20 @@ def capture():
             page.mouse.wheel(0, 1)
             page.wait_for_timeout(60)
 
-        show(f"{base}/class", "Anggota workspace")
-        page.get_by_label("Anggota di kelas").wait_for()
-        scroll_to(page.get_by_text("Papan tulis dari sumbermu"), 20)
-        page.wait_for_timeout(1500)
-        snap("class", 2.5)
-        topics = page.locator("button[aria-pressed]")
-        for index in (1, 3, 5):
-            if index < topics.count():
-                topics.nth(index).click()
-                page.wait_for_timeout(350)
-                snap("class", 0.5)
-                page.wait_for_timeout(500)
-                snap("class", 2.0)
+        show(f"{base}/world", "Ruang 3D")
+        page.locator("canvas").first.wait_for()
+        scroll_to(page.locator("canvas").first, 40)
+        page.wait_for_timeout(2500)
+
+        def walk(station, frames):
+            page.get_by_role("button", name=station, exact=True).click()
+            scroll_to(page.locator("canvas").first, 40)
+            for _ in range(frames):
+                snap("class", DUR["class"] / 36)
+                page.wait_for_timeout(90)
+
+        walk("Rak materi", 14)
+        walk("Arena game", 22)
 
         # A real duel with two demo accounts: the second player answers first, which reveals the answer key,
         # so the recorded player can show a correct round.
@@ -486,7 +487,7 @@ for (var i=0;i<SCENES.length;i++){
     solid(c,DEEP,"bg"); dot(c,TEAL,820,1760,120,1660,200,20);
     text(c,"MEET THE TEAM",32,MINT,960,150,{at:0.15,center:true,tracking:120});
     text(c,"Aku Nak Menang Hackathon",76,WHITE,960,260,{at:0.35,center:true});
-    var crew=[["adam","Sulthan Adam\nRahmadi","Leader \u00b7 Backend"],["maul","Maulvi Ilmullah\nFaturrahman Al Afghani","Frontend and testing"],["ulin","Ulinnuha\nMahbubi","Frontend and testing"],["alya","Alya\nNugrahanti","Design and animation"]];
+    var crew=[["adam","Sulthan Adam\nRahmadi","Leader \u00b7 PM \u00b7 Backend"],["maul","Maulvi Ilmullah\nFaturrahman Al Afghani","Frontend and testing"],["ulin","Ulinnuha\nMahbubi","Frontend and testing"],["alya","Alya\nNugrahanti","Design and animation"]];
     for (var n=0;n<4;n++){
       var x=300+n*440, at=0.8+n*(s.dur-3.5)/4, who=crew[n];
       panel(c,PAPER,400,540,x,630,36,at);
@@ -528,7 +529,7 @@ for (var i=0;i<SCENES.length;i++){
     solid(c,DEEP,"bg"); dot(c,TEAL,820,1820,80,1720,170,20);
     text(c,"WHERE WE ARE",32,MINT,140,150,{at:0.15,tracking:120});
     text(c,"What works, and what does not yet.",70,WHITE,136,250,{at:0.35});
-    var cols=[["WORKING",TEAL,140,"Shared notebooks and invites\nCited answers from sources\nConcept map and classroom\nQuizzes, games, group board\nShared notes and discussion\nFeed, friends, publishing",1.4],
+    var cols=[["WORKING",TEAL,140,"Shared notebooks and invites\nCited answers from sources\nConcept map and 3D study room\nQuizzes, games, group board\nShared notes and discussion\nFeed, friends, publishing",1.4],
               ["STILL BEING TESTED",AMBER,760,"Live games with several players\nClassroom presence for a group\nAccepting friend requests\nAudio transcription",4.2],
               ["NOT READY",[1,0.56,0.52],1340,"Password reset e-mail\nVoice input",6.6]];
     for (var q=0;q<cols.length;q++){ var k=cols[q]; var at=[0.8,s.dur*0.42,s.dur*0.7][q]; text(c,k[0],34,k[1],k[2],400,{at:at,tracking:80}); text(c,k[3],36,WHITE,k[2],480,{at:at+0.3,bold:false,leading:62}); }

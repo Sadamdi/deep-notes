@@ -1,0 +1,332 @@
+// The explorable room: you walk, Bubi wanders (or follows), and each corner opens a workspace feature.
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
+import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
+import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
+
+export type WorldHandle = { walkTo: (station: Station) => void };
+
+type Props = {
+  friends: readonly string[];
+  follow: boolean;
+  onNear: (station: Station | null) => void;
+  onOpen: (station: Station) => void;
+  onFail: () => void;
+  handle: { current: WorldHandle | null };
+};
+
+const material = (color: number, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
+
+function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material(color));
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+function person(shirt: number) {
+  const root = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), material(0xf2c9a0));
+  head.position.y = 1.32;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), material(0x2d2220));
+  hair.position.y = 1.35;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.34, 6, 16), material(shirt));
+  torso.position.y = 0.76;
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material(0x1b1b1b));
+    eye.position.set(side * 0.12, 1.34, 0.31);
+    root.add(eye);
+  }
+  const legs = [-1, 1].map((side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.13, 0.48, 0);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.26, 4, 10), material(0x23404c));
+    leg.position.y = -0.24;
+    hip.add(leg);
+    root.add(hip);
+    return hip;
+  });
+  const arms = [-1, 1].map((side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.32, 0.96, 0);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.3, 4, 10), material(shirt));
+    arm.position.y = -0.2;
+    shoulder.add(arm);
+    root.add(shoulder);
+    return shoulder;
+  });
+  root.add(head, hair, torso);
+  return { root, legs, arms };
+}
+
+function furniture(station: Station) {
+  const group = new THREE.Group();
+  const wood = 0xc8975f;
+  if (station.key === "learn") {
+    group.add(box(1.8, 1.8, 0.4, wood, 0, 0.9, 0));
+    for (let row = 0; row < 3; row += 1) for (let i = 0; i < 7; i += 1) group.add(box(0.16, 0.38, 0.1, [station.color, 0x25b8a8, 0xf2a63b, 0xd96c5f][(row + i) % 4]!, -0.66 + i * 0.22, 0.38 + row * 0.55, 0.22));
+  } else if (station.key === "class" || station.key === "team") {
+    group.add(box(2.2, 1.3, 0.1, wood, 0, 1.25, 0), box(2, 1.1, 0.12, station.color, 0, 1.25, 0.01), box(0.1, 0.7, 0.1, wood, -0.9, 0.35, 0), box(0.1, 0.7, 0.1, wood, 0.9, 0.35, 0));
+    for (let i = 0; i < 4; i += 1) group.add(box(0.5 + (i % 2) * 0.4, 0.07, 0.02, 0xeaf6f2, -0.3 + (i % 2) * 0.4, 1.6 - i * 0.24, 0.09));
+  } else if (station.key === "game") {
+    group.add(box(1, 1.7, 0.7, station.color, 0, 0.85, 0), box(0.8, 0.6, 0.05, 0x143c49, 0, 1.2, 0.37), box(0.8, 0.12, 0.35, 0x143c49, 0, 0.78, 0.45));
+  } else {
+    group.add(box(1.7, 0.12, 0.9, wood, 0, 0.78, 0), box(0.5, 0.35, 0.05, station.color, 0, 1.05, -0.15));
+    for (const x of [-0.75, 0.75]) for (const z of [-0.35, 0.35]) group.add(box(0.1, 0.76, 0.1, wood, x, 0.38, z));
+  }
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40), new THREE.MeshStandardMaterial({ color: station.color, transparent: true, opacity: 0.22 }));
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.012;
+  group.add(rug);
+  group.position.set(station.x, 0, station.z);
+  group.lookAt(0, 0, station.z < 0 ? station.z + 6 : 0);
+  return group;
+}
+
+export default function WorldScene({ friends, follow, onNear, onOpen, onFail, handle }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  const live = useRef({ follow, onNear, onOpen });
+  live.current = { follow, onNear, onOpen };
+
+  useEffect(() => {
+    const element = host.current;
+    const overlay = labels.current;
+    if (!element || !overlay) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      onFail();
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:manipulation";
+    element.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdff3ee);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a27f, 1.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.position.set(4, 9, 6);
+    scene.add(sun);
+
+    const floor = box(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2, 0xe8c99b, 0, -0.1, 0);
+    scene.add(floor);
+    for (let i = -ROOM.halfWidth + 1; i < ROOM.halfWidth; i += 1) scene.add(box(0.02, 0.005, ROOM.halfDepth * 2, 0xd3ae7d, i, 0.004, 0));
+    scene.add(box(ROOM.halfWidth * 2, 2.4, 0.2, 0xbfe6dc, 0, 1.2, -ROOM.halfDepth - 0.1));
+    for (const side of [-1, 1]) scene.add(box(0.2, 0.9, ROOM.halfDepth * 2, 0xbfe6dc, side * (ROOM.halfWidth + 0.1), 0.45, 0));
+    for (const [x, z] of [[-7.2, 5], [7.2, 5], [-7.2, -1], [7.2, -1]] as const) {
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), material(0x4f9d69));
+      leaves.position.set(x, 1, z);
+      scene.add(box(0.45, 0.5, 0.45, 0xb5654a, x, 0.25, z), leaves);
+    }
+    STATIONS.forEach((station) => scene.add(furniture(station)));
+
+    const tags: { element: HTMLElement; anchor: () => THREE.Vector3 }[] = [];
+    const tag = (text: string, className: string, anchor: () => THREE.Vector3) => {
+      const node = document.createElement("span");
+      node.className = `world-tag ${className}`;
+      node.textContent = text;
+      overlay.appendChild(node);
+      tags.push({ element: node, anchor });
+      return node;
+    };
+    STATIONS.forEach((station) => tag(station.label, "", () => new THREE.Vector3(station.x, 2.35, station.z)));
+
+    const me = person(0x25b8a8);
+    me.root.position.set(0, 0, 1);
+    scene.add(me.root);
+    tag("Kamu", "world-tag--me", () => me.root.position.clone().setY(1.95));
+
+    const shirts = [0x8f6fd8, 0xf2a63b, 0xd96c5f, 0x4a90d9, 0x7ab55c];
+    const others = friends.slice(0, 5).map((name, index) => {
+      const friend = person(shirts[index % shirts.length]!);
+      const station = STATIONS[(index * 2 + 4) % STATIONS.length]!;
+      const spot = standingPoint(station);
+      friend.root.position.set(spot.x + 0.7, 0, spot.z);
+      friend.root.lookAt(station.x, 0, station.z);
+      scene.add(friend.root);
+      tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95));
+      return friend;
+    });
+
+    const rig = buildBubi();
+    const bubi = new THREE.Group();
+    rig.root.scale.setScalar(0.62);
+    rig.root.position.y = 0.76;
+    bubi.add(rig.root);
+    bubi.position.set(1.6, 0, 0);
+    scene.add(bubi);
+    const bubble = tag("Hai! Ajak aku keliling.", "world-tag--bubi", () => bubi.position.clone().setY(1.9));
+
+    const keys = new Set<string>();
+    let target: { x: number; z: number; open?: Station } | null = null;
+    let near: Station | null = null;
+    handle.current = { walkTo: (station) => { target = { ...standingPoint(station), open: station }; } };
+
+    const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+    const down = (event: KeyboardEvent) => {
+      if (typing()) return;
+      const key = event.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) { keys.add(key); target = null; event.preventDefault(); }
+      if (key === "e" && near) live.current.onOpen(near);
+    };
+    const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+
+    const ray = new THREE.Raycaster();
+    const click = (event: PointerEvent) => {
+      const bounds = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1), camera);
+      const hit = ray.intersectObject(floor)[0];
+      if (hit) target = clampToRoom(hit.point.x, hit.point.z);
+    };
+    renderer.domElement.addEventListener("pointerdown", click);
+
+    const resize = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      if (!width || !height) return;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+    sizes?.observe(element);
+
+    const step = (walker: ReturnType<typeof person>, moving: boolean, time: number) => {
+      const swing = moving ? Math.sin(time * 11) * 0.7 : 0;
+      walker.legs[0]!.rotation.x = swing;
+      walker.legs[1]!.rotation.x = -swing;
+      walker.arms[0]!.rotation.x = -swing;
+      walker.arms[1]!.rotation.x = swing;
+    };
+    const turnTo = (object: THREE.Object3D, dx: number, dz: number, delta: number) => {
+      const wanted = Math.atan2(dx, dz);
+      const difference = Math.atan2(Math.sin(wanted - object.rotation.y), Math.cos(wanted - object.rotation.y));
+      object.rotation.y += difference * Math.min(1, delta * 12);
+    };
+
+    const pose: Pose = { ...REST };
+    let act = { clip: IDLE_ACTIONS[0]!, at: 0 };
+    let errand = standingPoint(STATIONS[1]!);
+    let errandStation = STATIONS[1]!;
+    let waitUntil = 0;
+    const focus = me.root.position.clone();
+    let last = performance.now();
+
+    renderer.setAnimationLoop((now: number) => {
+      const delta = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const time = now / 1000;
+      const position = me.root.position;
+
+      let dx = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+      let dz = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0);
+      if (!dx && !dz && target) {
+        dx = target.x - position.x;
+        dz = target.z - position.z;
+        if (Math.hypot(dx, dz) < 0.12) {
+          const open = target.open;
+          target = null;
+          dx = 0;
+          dz = 0;
+          if (open) turnTo(me.root, open.x - position.x, open.z - position.z, 1);
+        }
+      }
+      const moving = Boolean(dx || dz);
+      if (moving) {
+        const length = Math.hypot(dx, dz);
+        const next = clampToRoom(position.x + (dx / length) * 3.6 * delta, position.z + (dz / length) * 3.6 * delta);
+        position.x = next.x;
+        position.z = next.z;
+        turnTo(me.root, dx, dz, delta);
+      }
+      step(me, moving, time);
+      position.y = moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
+      others.forEach((friend, index) => { friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6; });
+
+      const found = nearestStation(position.x, position.z);
+      if (found !== near) { near = found; live.current.onNear(found); }
+
+      // Bubi follows when asked, otherwise strolls between stations
+      let goal: { x: number; z: number } | null = null;
+      if (live.current.follow) {
+        if (Math.hypot(position.x - bubi.position.x, position.z - bubi.position.z) > 1.5) goal = position;
+        bubble.textContent = near ? near.hint : "Aku ikut! Ke mana kita?";
+      } else if (time > waitUntil) {
+        goal = errand;
+        if (Math.hypot(errand.x - bubi.position.x, errand.z - bubi.position.z) < 0.2) {
+          bubble.textContent = errandStation.hint;
+          waitUntil = time + 3.5;
+          errandStation = STATIONS[Math.floor(Math.random() * STATIONS.length)]!;
+          errand = standingPoint(errandStation);
+          goal = null;
+        }
+      }
+      const walking = Boolean(goal);
+      if (goal) {
+        const gx = goal.x - bubi.position.x;
+        const gz = goal.z - bubi.position.z;
+        const length = Math.hypot(gx, gz) || 1;
+        const speed = live.current.follow ? 3.2 : 1.7;
+        bubi.position.x += (gx / length) * speed * delta;
+        bubi.position.z += (gz / length) * speed * delta;
+        turnTo(bubi, gx, gz, delta);
+      } else {
+        turnTo(bubi, position.x - bubi.position.x, position.z - bubi.position.z, delta * 0.4);
+      }
+      if (time - act.at > GESTURE_SECONDS + 1.5) act = { clip: IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)]!, at: time };
+      const wanted = walking
+        ? { ...poseFor("idle", 0, time), step: Math.sin(time * 10) * 0.6, lift: Math.abs(Math.sin(time * 10)) * 0.12, leftForward: Math.sin(time * 10) * 0.6, rightForward: -Math.sin(time * 10) * 0.6 }
+        : poseFor(act.clip, time - act.at, time);
+      for (const key of Object.keys(pose) as (keyof Pose)[]) pose[key] = THREE.MathUtils.damp(pose[key], wanted[key], 11, delta);
+      apply(rig, { ...pose, slide: 0 });
+      rig.root.position.y = 0.76;
+      wobble(rig, time, walking ? 0.03 : 0);
+
+      focus.lerp(position, Math.min(1, delta * 3));
+      const narrow = camera.aspect < 1 ? 1.45 : 1;
+      camera.position.set(focus.x * 0.6, 7.2 * narrow, focus.z * 0.6 + 9.4 * narrow);
+      camera.lookAt(focus.x * 0.6, 0.2, focus.z * 0.6 - 0.6);
+      renderer.render(scene, camera);
+
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      for (const item of tags) {
+        const point = item.anchor().project(camera);
+        item.element.style.transform = `translate(-50%, -100%) translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px)`;
+        item.element.style.visibility = point.z < 1 ? "visible" : "hidden";
+      }
+    });
+
+    return () => {
+      renderer.setAnimationLoop(null);
+      handle.current = null;
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      renderer.domElement.removeEventListener("pointerdown", click);
+      sizes?.disconnect();
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        (Array.isArray(object.material) ? object.material : [object.material]).forEach((item) => item.dispose());
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+      overlay.replaceChildren();
+    };
+    // rebuilt only when the member list changes; other props are read through `live`
+  }, [friends.join("|")]);
+
+  return (
+    <div className="relative h-[62vh] min-h-96 overflow-hidden rounded-3xl border bg-secondary">
+      <div className="size-full" ref={host} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" ref={labels} />
+    </div>
+  );
+}

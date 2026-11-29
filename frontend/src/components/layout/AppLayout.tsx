@@ -31,6 +31,9 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
   const logout = useLogout();
   const currentLink = mobileLinks.find((item) => location.pathname.startsWith(item.to))?.to ?? "/home";
 
+  // inside the 3D room a page is shown on a screen, without the surrounding navigation
+  if (typeof window !== "undefined" && window.self !== window.top) return <main className="min-h-dvh bg-background p-3 text-foreground sm:p-5">{children}</main>;
+
   async function signOut() {
     setLogoutError("");
     try {

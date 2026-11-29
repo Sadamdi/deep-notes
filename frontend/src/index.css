@@ -1433,3 +1433,17 @@
 
 .world-tag--go { pointer-events: auto; cursor: pointer; }
 .world-tag--go:hover { background: var(--primary); color: var(--primary-foreground); }
+
+.world-labels--hidden .world-tag:not(.world-tag--bubi) { display: none; }
+.world-labels--hidden .world-tag--bubi { display: none; }
+.world-panel .grid { grid-template-columns: minmax(0, 1fr) !important; }
+
+.world-book { animation: world-book-open 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left center; }
+@keyframes world-book-open { from { opacity: 0; transform: perspective(900px) rotateY(-70deg) scale(0.8); } }
+.world-book-page { animation: world-page 320ms ease both; }
+@keyframes world-page { from { opacity: 0; transform: translateX(18px); } }
+.world-screen { animation: world-screen-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes world-screen-in { from { opacity: 0; transform: perspective(1200px) rotateX(24deg) translateY(60px) scale(0.7); } }
+.world-loading { animation: world-fade 1.3s ease both; }
+@keyframes world-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .world-book, .world-book-page, .world-screen { animation: none; } }

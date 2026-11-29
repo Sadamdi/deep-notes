@@ -193,6 +193,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
 
       // the teacher stands by the board; a friend sits next to you; a coach paces
       const spot = state.style === "friend" ? { x: -2.4, z: 0.2, turn: 0.9 } : state.style === "coach" ? { x: -2.7 + Math.sin(time * 0.8) * 0.7, z: -1.2, turn: 0.4 } : { x: -2.9, z: -1.6, turn: 0.5 };
+      if (camera.aspect < 1) spot.x = spot.x * 0.42 - 0.1;
       teacher.position.x = THREE.MathUtils.damp(teacher.position.x, spot.x, 3, delta);
       teacher.position.z = THREE.MathUtils.damp(teacher.position.z, spot.z, 3, delta);
       teacher.rotation.y = THREE.MathUtils.damp(teacher.rotation.y, spot.turn, 4, delta);

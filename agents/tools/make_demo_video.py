@@ -164,6 +164,7 @@ def capture():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
         context = browser.new_context(viewport={"width": 1120, "height": 700}, device_scale_factor=12 / 7)
+        context.add_init_script("localStorage.setItem('deep-notes:bubi3d', 'on')")
         page = context.new_page()
         page.set_default_timeout(150_000)
 

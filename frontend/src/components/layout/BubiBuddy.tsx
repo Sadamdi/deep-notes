@@ -24,6 +24,16 @@ const scenes: readonly Scene[] = [
 ];
 
 const MOVE_EVERY_MS = 6000;
+
+/** Things Bubi says when asked. Written lines, not AI answers. */
+const talk: readonly { say: string; emotion: Emotion; move: Animation }[] = [
+  { say: "Semangat! Satu halaman lagi pasti bisa.", emotion: "semangat", move: "celebrate" },
+  { say: "Tips: jelaskan ulang pakai kata-katamu sendiri.", emotion: "antusias", move: "point_up" },
+  { say: "Capek? Tarik napas dulu, aku tunggu.", emotion: "senang", move: "nod" },
+  { say: "Cek halaman sumbernya biar yakin, ya.", emotion: "antusias", move: "hold_magnifier" },
+  { say: "Kita main game sebentar, yuk!", emotion: "semangat", move: "dance" },
+  { say: "Aku di sini kalau kamu bingung.", emotion: "senang", move: "wave" },
+];
 const HIDDEN_KEY = "deep-notes:bubi-buddy-hidden";
 
 export const buddySceneFor = (pathname: string) => scenes.find((scene) => scene.match.test(pathname));
@@ -42,9 +52,11 @@ export function BubiBuddy() {
   const [turn, setTurn] = useState(0);
   const [hidden, setHidden] = useState(readHidden);
   const [speakingFor, setSpeakingFor] = useState("");
+  const [chat, setChat] = useState(-1);
 
   useEffect(() => {
     setTurn(0);
+    setChat(-1);
     setSpeakingFor(pathname);
     const move = window.setInterval(() => setTurn((value) => value + 1), MOVE_EVERY_MS);
     const quiet = window.setTimeout(() => setSpeakingFor(""), MOVE_EVERY_MS);
@@ -52,6 +64,7 @@ export function BubiBuddy() {
   }, [pathname]);
 
   if (!scene) return null;
+  const line = chat >= 0 ? talk[chat % talk.length] : undefined;
 
   const toggle = (value: boolean) => { setHidden(value); storeHidden(value); };
 
@@ -61,11 +74,11 @@ export function BubiBuddy() {
 
   return (
     <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:bottom-4 lg:right-4">
-      {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card px-3 py-2 text-xs leading-5 text-navy shadow-md">{scene.line}</p>}
+      {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card px-3 py-2 text-xs leading-5 text-navy shadow-md">{line?.say ?? scene.line}</p>}
       <div className="relative">
         <button aria-label="Sembunyikan Bubi" className="pointer-events-auto absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm" onClick={() => toggle(true)} type="button"><X aria-hidden="true" className="size-3" /></button>
-        <button aria-label="Ajak Bubi bergerak" className="pointer-events-auto block cursor-pointer rounded-2xl" onClick={() => { setTurn((value) => value + 1); setSpeakingFor(pathname); }} type="button">
-          <BubiMascot animation={scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-24 sm:h-32" decorative three emotion={scene.emotion} entering={turn === 0} />
+        <button aria-label="Ajak Bubi bergerak" className="pointer-events-auto block cursor-pointer rounded-2xl" onClick={() => { setTurn((value) => value + 1); setChat((value) => value + 1); setSpeakingFor(pathname); }} type="button">
+          <BubiMascot animation={line?.move ?? scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-24 sm:h-32" decorative three emotion={line?.emotion ?? scene.emotion} speaking={speakingFor === pathname && chat >= 0} entering={turn === 0} />
         </button>
       </div>
     </aside>

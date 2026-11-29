@@ -1,6 +1,7 @@
 // The explorable room: you walk, Bubi wanders (or follows), and each corner opens a workspace feature.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
@@ -17,7 +18,34 @@ type Props = {
   handle: { current: WorldHandle | null };
 };
 
-const material = (color: number, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
+const shared = new Map<string, THREE.MeshStandardMaterial>();
+// one material per colour, so the static room can be merged into a few draw calls
+function material(color: number, roughness = 0.6) {
+  const key = `${color}:${roughness}`;
+  let found = shared.get(key);
+  if (!found) shared.set(key, (found = new THREE.MeshStandardMaterial({ color, roughness })));
+  return found;
+}
+
+/** Collapses the opaque, unmoving meshes of a group into one mesh per material. */
+function bake(source: THREE.Object3D, into: THREE.Scene) {
+  source.updateMatrixWorld(true);
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const rest: THREE.Mesh[] = [];
+  source.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const surface = object.material as THREE.Material;
+    if (surface.transparent) { rest.push(object); return; }
+    const geometry = (object.geometry as THREE.BufferGeometry).clone().applyMatrix4(object.matrixWorld);
+    batches.set(surface, [...(batches.get(surface) ?? []), geometry]);
+  });
+  rest.forEach((mesh) => { into.attach(mesh); });
+  for (const [surface, parts] of batches) {
+    const merged = mergeGeometries(parts);
+    if (merged) into.add(new THREE.Mesh(merged, surface));
+    parts.forEach((part) => part.dispose());
+  }
+}
 
 function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material(color));
@@ -101,7 +129,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       onFail();
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:manipulation";
     element.appendChild(renderer.domElement);
 
@@ -113,17 +141,19 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     sun.position.set(4, 9, 6);
     scene.add(sun);
 
+    const still = new THREE.Group();
     const floor = box(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2, 0xe8c99b, 0, -0.1, 0);
     scene.add(floor);
-    for (let i = -ROOM.halfWidth + 1; i < ROOM.halfWidth; i += 1) scene.add(box(0.02, 0.005, ROOM.halfDepth * 2, 0xd3ae7d, i, 0.004, 0));
-    scene.add(box(ROOM.halfWidth * 2, 2.4, 0.2, 0xbfe6dc, 0, 1.2, -ROOM.halfDepth - 0.1));
-    for (const side of [-1, 1]) scene.add(box(0.2, 0.9, ROOM.halfDepth * 2, 0xbfe6dc, side * (ROOM.halfWidth + 0.1), 0.45, 0));
+    for (let i = -ROOM.halfWidth + 1; i < ROOM.halfWidth; i += 1) still.add(box(0.02, 0.005, ROOM.halfDepth * 2, 0xd3ae7d, i, 0.004, 0));
+    still.add(box(ROOM.halfWidth * 2, 2.4, 0.2, 0xbfe6dc, 0, 1.2, -ROOM.halfDepth - 0.1));
+    for (const side of [-1, 1]) still.add(box(0.2, 0.9, ROOM.halfDepth * 2, 0xbfe6dc, side * (ROOM.halfWidth + 0.1), 0.45, 0));
     for (const [x, z] of [[-7.2, 5], [7.2, 5], [-7.2, -1], [7.2, -1]] as const) {
       const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), material(0x4f9d69));
       leaves.position.set(x, 1, z);
-      scene.add(box(0.45, 0.5, 0.45, 0xb5654a, x, 0.25, z), leaves);
+      still.add(box(0.45, 0.5, 0.45, 0xb5654a, x, 0.25, z), leaves);
     }
-    STATIONS.forEach((station) => scene.add(furniture(station)));
+    STATIONS.forEach((station) => still.add(furniture(station)));
+    bake(still, scene);
     // the two rooms you can walk into get a doorway
     const doors = new Map<string, THREE.Group>();
     for (const station of STATIONS.filter((item) => item.key === "game" || item.key === "companion")) {
@@ -175,6 +205,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     scene.add(bubi);
     const bubble = tag("Hai! Ajak aku keliling.", "world-tag--bubi", () => bubi.position.clone().setY(1.9));
 
+    let jump = 0;
+    let airborne = 0;
+    let chatting = 0;
     const keys = new Set<string>();
     let target: { x: number; z: number; open?: Station } | null = null;
     let near: Station | null = null;
@@ -201,6 +234,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const down = (event: KeyboardEvent) => {
       if (typing()) return;
       const key = event.key.toLowerCase();
+      if (key === " ") { event.preventDefault(); if (airborne === 0) { jump = 4.6; bubble.textContent = "Hup! Aku juga!"; chatting = performance.now() / 1000 + 2; } }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) { keys.add(key); target = null; event.preventDefault(); }
       if (key === "e" && near) live.current.onOpen(near);
     };
@@ -208,14 +242,38 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
 
+    const velocity = new THREE.Vector2();
+    let yaw = 0;
+    let drag: { x: number; moved: number } | null = null;
+    const chat = ["Seru ya jalan-jalan sambil belajar!", "Mau main? Ayo ke Arena game.", "Bingung? Masuk Pojok tanya Bubi.", "Tekan spasi, kita lompat bareng!", "Sudah catat poin pentingnya?"];
+    let said = 0;
     const ray = new THREE.Raycaster();
     const click = (event: PointerEvent) => {
       const bounds = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1), camera);
+      if (ray.intersectObject(rig.root, true).length) {
+        said = (said + 1) % chat.length;
+        bubble.textContent = chat[said]!;
+        act = { clip: IDLE_ACTIONS[said % IDLE_ACTIONS.length]!, at: performance.now() / 1000 };
+        chatting = act.at + 4;
+        return;
+      }
       const hit = ray.intersectObject(floor)[0];
       if (hit) target = clampToRoom(hit.point.x, hit.point.z);
     };
-    renderer.domElement.addEventListener("pointerdown", click);
+    const press = (event: PointerEvent) => { drag = { x: event.clientX, moved: 0 }; };
+    const turn = (event: PointerEvent) => {
+      if (!drag) return;
+      const shift = event.clientX - drag.x;
+      drag.moved += Math.abs(shift);
+      drag.x = event.clientX;
+      yaw = THREE.MathUtils.clamp(yaw - shift * 0.005, -0.9, 0.9);
+    };
+    // a press that barely moved is a tap on the floor or on Bubi; otherwise it turned the camera
+    const release = (event: PointerEvent) => { if (drag && drag.moved < 8) click(event); drag = null; };
+    renderer.domElement.addEventListener("pointerdown", press);
+    window.addEventListener("pointermove", turn);
+    renderer.domElement.addEventListener("pointerup", release);
 
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = element;
@@ -250,7 +308,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let last = performance.now();
 
     renderer.setAnimationLoop((now: number) => {
-      const delta = Math.min(0.05, (now - last) / 1000);
+      // capped higher than before, so a slow device walks at the same speed instead of in slow motion
+      const delta = Math.min(0.1, (now - last) / 1000);
       last = now;
       const time = now / 1000;
       const position = me.root.position;
@@ -287,16 +346,29 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         dx = entry.at === null ? dx : 0;
         dz = entry.at === null ? dz : 0;
       }
-      const moving = Boolean(dx || dz);
+      // keys move relative to where the camera looks
+      if (keys.size && (dx || dz)) {
+        const cos = Math.cos(yaw);
+        const sin = Math.sin(yaw);
+        [dx, dz] = [dx * cos + dz * sin, dz * cos - dx * sin];
+      }
+      const length = Math.hypot(dx, dz) || 1;
+      const ease = Math.min(1, delta * 12);
+      velocity.x += ((dx / length) * 4.2 - velocity.x) * ease;
+      velocity.y += ((dz / length) * 4.2 - velocity.y) * ease;
+      const moving = velocity.length() > 0.35;
       if (moving) {
-        const length = Math.hypot(dx, dz);
-        const next = clampToRoom(position.x + (dx / length) * 3.6 * delta, position.z + (dz / length) * 3.6 * delta);
+        const next = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
         position.x = next.x;
         position.z = next.z;
-        turnTo(me.root, dx, dz, delta);
+        turnTo(me.root, velocity.x, velocity.y, delta);
       }
       step(me, moving, time);
-      position.y = moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
+      if (jump !== 0 || airborne > 0) {
+        airborne = Math.max(0, airborne + jump * delta);
+        jump = airborne === 0 ? 0 : jump - 13 * delta;
+      }
+      position.y = airborne > 0 ? airborne : moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
       others.forEach((friend, index) => { friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6; });
 
       const found = nearestStation(position.x, position.z);
@@ -308,7 +380,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         // the door animation moves Bubi
       } else if (live.current.follow) {
         if (Math.hypot(position.x - bubi.position.x, position.z - bubi.position.z) > 1.5) goal = position;
-        bubble.textContent = near ? near.hint : "Aku ikut! Ke mana kita?";
+        if (time > chatting) bubble.textContent = near ? near.hint : moving ? "Aku ikut! Ke mana kita?" : "Klik aku kalau mau ngobrol.";
       } else if (time > waitUntil) {
         goal = errand;
         if (Math.hypot(errand.x - bubi.position.x, errand.z - bubi.position.z) < 0.2) {
@@ -337,13 +409,13 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         : poseFor(act.clip, time - act.at, time);
       for (const key of Object.keys(pose) as (keyof Pose)[]) pose[key] = THREE.MathUtils.damp(pose[key], wanted[key], 11, delta);
       apply(rig, { ...pose, slide: 0 });
-      rig.root.position.y = 0.76;
+      rig.root.position.y = 0.76 + airborne * 0.8;
       wobble(rig, time, walking ? 0.03 : 0);
 
-      focus.lerp(position, Math.min(1, delta * 3));
-      const narrow = camera.aspect < 1 ? 1.45 : 1;
-      camera.position.set(focus.x * 0.6, 7.2 * narrow, focus.z * 0.6 + 9.4 * narrow);
-      camera.lookAt(focus.x * 0.6, 0.2, focus.z * 0.6 - 0.6);
+      focus.lerp(position, 1 - Math.exp(-delta * 7));
+      const narrow = camera.aspect < 1 ? 1.35 : 1;
+      camera.position.set(focus.x + Math.sin(yaw) * 7 * narrow, 4.4 * narrow, focus.z + Math.cos(yaw) * 7 * narrow);
+      camera.lookAt(focus.x, 0.9, focus.z - Math.cos(yaw) * 0.8);
       renderer.render(scene, camera);
 
       const width = element.clientWidth;
@@ -360,7 +432,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       handle.current = null;
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      renderer.domElement.removeEventListener("pointerdown", click);
+      renderer.domElement.removeEventListener("pointerdown", press);
+      window.removeEventListener("pointermove", turn);
+      renderer.domElement.removeEventListener("pointerup", release);
       sizes?.disconnect();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;

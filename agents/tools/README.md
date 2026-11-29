@@ -9,4 +9,4 @@ Semua tool baru ditaruh di sini dan didaftarkan di tabel ini. Jalankan dari root
 Aturan tool baru: docstring di baris atas, argumen via CLI, tanpa kredensial hardcode, pakai library standar bila bisa.
 | `create_demo_accounts.mjs` | buat 4 akun demo + 1 workspace bersama lewat API (dijalankan manusia): `node agents/tools/create_demo_accounts.mjs` |
 | `make_demo_video.py` | draf video semifinal dari aplikasi lokal (butuh backend+frontend lokal, Playwright, ffmpeg): `python agents/tools/make_demo_video.py <keluaran.mp4>` |
-| `setup_demo_accounts.mjs` | samakan password 4 akun demo di server dan isi materi (DIJALANKAN MANUSIA, lihat docstring) |
+| `setup_demo_accounts.mjs` | buat akun demo di situs dan isi materi (DIJALANKAN MANUSIA, lihat docstring) |

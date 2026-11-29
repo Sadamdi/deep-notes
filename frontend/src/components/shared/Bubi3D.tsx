@@ -53,7 +53,7 @@ export function buildBubi() {
 
   const shine = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   shine.scale.set(1.6, 0.55, 0.3);
-  shine.position.set(0.36, 0.76, 0.58);
+  shine.position.set(0.28, 0.66, 0.72);
   shine.rotation.z = -0.5;
   head.add(shine);
 

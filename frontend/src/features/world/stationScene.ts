@@ -201,13 +201,13 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
     screen.position.set(0, 1.2, 0.41);
     group.add(screen);
     GAME_TILES.forEach((game, index) => {
-      const tile = card(game.label, 0.56, 0.24, ["#f4795b", "#a78bfa", "#f2a63b", "#14a098", "#4a90d9", "#e07fb0", "#7ab55c"][index]!, "#ffffff", 30);
+      const tile = card(game.label, 0.62, 0.36, ["#f4795b", "#a78bfa", "#f2a63b", "#14a098", "#4a90d9", "#e07fb0", "#7ab55c"][index]!, "#ffffff", 28);
       group.add(tile);
       pickable.push({ object: tile, id: `game:${game.key}` });
       updates.push((t) => {
         const open = ease((t - index * 0.09) / 0.7);
         const angle = Math.PI * (index / (GAME_TILES.length - 1));
-        tile.position.set(Math.cos(angle) * 1.15 * open, 1.2 + Math.sin(angle) * 0.9 * open + Math.sin(t * 1.8 + index) * 0.03, 0.55);
+        tile.position.set(Math.cos(angle) * 1.15 * open, 1.2 + Math.sin(angle) * 0.9 * open + Math.sin(t * 1.8 + index) * 0.03, 0.95);
         tile.scale.setScalar(Math.max(0.01, open));
       });
     });

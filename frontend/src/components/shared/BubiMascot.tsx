@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ANIMATIONS, emotionSchema, type Animation, type Emotion } from "@deep-notes/shared";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,15 @@ const artworks: Record<Emotion, string> = {
 };
 
 const supportedMotions = new Set<Animation>(ANIMATIONS.filter((name) => name !== "idle"));
+
+// three.js is only downloaded when a 3D Bubi is actually shown
+const Bubi3D = lazy(() => import("./Bubi3D"));
+
+function canRender3D() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  return "WebGLRenderingContext" in window;
+}
 
 type BubiPart = "head" | "arm-left" | "arm-right";
 
@@ -167,9 +176,10 @@ type BubiMascotProps = {
   decorative?: boolean;
   speaking?: boolean;
   entering?: boolean;
+  three?: boolean;
 };
 
-export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false, speaking = false, entering = false }: BubiMascotProps) {
+export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false, speaking = false, entering = false, three = false }: BubiMascotProps) {
   const currentEmotion = getBubiArtwork(emotion);
   const motion = getBubiMotion(animation, availableAnimations);
   const instancePrefix = `bubi-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -219,13 +229,21 @@ export function BubiMascot({ emotion = "idle", animation, availableAnimations, a
     return () => document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
 
+  const [failed3D, setFailed3D] = useState(false);
+  const use3D = three && !failed3D && canRender3D();
   const artworkName = activeLoad?.artworkEmotion ?? currentEmotion;
   const accessibleName = label ?? `Bubi ${emotionNames[artworkName]}`;
   return (
     <span className="bubi-mascot-motion" data-bubi-paused={!inViewport || !documentVisible || undefined} data-emotion={currentEmotion} data-expression={artworkName} data-speaking={speaking || undefined} ref={mascotRef}>
       <span className="bubi-mascot-motion__entrance" data-entering={entering || undefined}>
-        <span className="bubi-mascot-motion__pose" data-motion={motion} data-motion-fallback={activeArtwork ? undefined : "still"} key={getBubiPlaybackKey(animationKey, currentEmotion, motion)}>
-          {activeArtwork ? (
+        <span className="bubi-mascot-motion__pose" data-motion={motion} data-motion-fallback={activeArtwork || use3D ? undefined : "still"} data-3d={use3D || undefined} key={use3D ? "three" : getBubiPlaybackKey(animationKey, currentEmotion, motion)}>
+          {use3D ? (
+            <span aria-hidden={decorative || undefined} aria-label={decorative ? undefined : accessibleName} className={cn("bubi-mascot-art bubi-mascot-art--3d h-14", className)} data-bubi-artwork={artworkName} data-renderer="three" role={decorative ? undefined : "img"}>
+              <Suspense fallback={<img alt="" className="size-full object-contain" src={artworks[currentEmotion]} />}>
+                <Bubi3D emotion={currentEmotion} motion={motion} onFail={() => setFailed3D(true)} playKey={animationKey} speaking={speaking} />
+              </Suspense>
+            </span>
+          ) : activeArtwork ? (
             <svg
               aria-hidden={decorative || undefined}
               aria-label={decorative ? undefined : accessibleName}

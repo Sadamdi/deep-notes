@@ -181,7 +181,7 @@ test.describe("Bubi motion evidence · fixture API", () => {
     const mascot = page.locator(".bubi-mascot-motion").last();
     await expect(mascot).toHaveAttribute("data-speaking", "true");
     await expect(page.getByRole("status")).toContainText("Bubi sedang membacakan");
-    await expect(page.locator(".bubi-part--mouth").last()).toHaveCSS("animation-name", "bubi-speaking-mouth");
+    await expect(mascot.locator('[data-renderer="three"] canvas')).toBeVisible();
     const suffix = testInfo.project.name === "mobile-chromium" ? "mobile-390" : "desktop-1440";
     await mkdir(evidenceDir, { recursive: true });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

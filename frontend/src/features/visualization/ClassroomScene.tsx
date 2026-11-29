@@ -1,9 +1,8 @@
 import { useState } from "react";
 import type { MindMapResponse, NotebookMember } from "@deep-notes/shared";
-import { BubiMascot } from "@/components/shared/BubiMascot";
-import { SourcePageDialog } from "@/features/sources/SourcePageDialog";
 import { cn } from "@/lib/utils";
 import { buildConceptForest, type TreeNode } from "./conceptLayout";
+import { TeacherPanel } from "./TeacherPanel";
 
 /** Illustrated classroom: a chalkboard with readable topics, Bubi explaining the chosen one, and the class members. */
 export function ClassroomScene({ graph, members, notebookId, sourceId, sourceTitle }: {
@@ -27,6 +26,9 @@ export function ClassroomScene({ graph, members, notebookId, sourceId, sourceTit
     return undefined;
   };
   const current = find(roots) ?? root;
+  // the lesson walks the board in reading order: main topic, then each branch and its sub-topics
+  const order = [root, ...topics.flatMap((topic) => [topic, ...topic.children])];
+  const next = order[order.findIndex((item) => item.node.id === current.node.id) + 1];
   const pick = (id: string) => setSelected((value) => ({ id, turn: value.turn + 1 }));
   const chip = (item: TreeNode, small = false) => (
     <button
@@ -45,7 +47,7 @@ export function ClassroomScene({ graph, members, notebookId, sourceId, sourceTit
 
   return (
     <div className="overflow-hidden rounded-2xl bg-secondary/50">
-      <div className="grid gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="rounded-2xl border-8 border-[#b98a54] bg-[#24544a] p-4 shadow-sm sm:p-6">
           <div className="flex justify-center">{chip(root)}</div>
           <ul className="mt-5 grid gap-x-3 gap-y-4 border-t border-dashed border-white/35 pt-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -62,22 +64,7 @@ export function ClassroomScene({ graph, members, notebookId, sourceId, sourceTit
           </ul>
         </div>
 
-        <div className="flex flex-col items-center gap-3 self-start lg:sticky lg:top-4">
-          <div aria-live="polite" className="w-full rounded-2xl border bg-card p-4 text-sm leading-6">
-            <p className="font-bold text-navy">{current.node.label}</p>
-            {current.children.length ? (
-              <ul className="mt-2 space-y-1">
-                {current.children.map((child) => (
-                  <li key={child.node.id}><span className="text-muted-foreground">{child.relation || "terhubung dengan"}</span> <button className="font-semibold text-navy underline underline-offset-2" onClick={() => pick(child.node.id)} type="button">{child.node.label}</button></li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-muted-foreground">Buka halaman sumber untuk membaca penjelasan topik ini.</p>
-            )}
-            <div className="mt-3"><SourcePageDialog notebookId={notebookId} page={current.node.page} sourceId={sourceId} sourceTitle={sourceTitle} /></div>
-          </div>
-          <BubiMascot animation={current.children.length ? "write_on_board" : "point_up"} animationKey={selected.turn} className="h-48" decorative emotion="antusias" three />
-        </div>
+        <TeacherPanel nextTopic={next ? { id: next.node.id, label: next.node.label } : undefined} notebookId={notebookId} onNext={pick} sourceId={sourceId} sourceTitle={sourceTitle} topic={{ id: current.node.id, label: current.node.label, page: current.node.page }} />
       </div>
 
       <ul aria-label="Anggota di kelas" className="flex flex-wrap justify-center gap-x-6 gap-y-4 bg-[#e7cfa6] px-4 py-5">

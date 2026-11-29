@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampToRoom, nearestStation, ROOM, standingPoint, stationHref, STATIONS } from "./worldLayout";
+import { clampToRoom, nearestStation, OBSTACLES, pushOut, ROOM, standingPoint, stationHref, STATIONS } from "./worldLayout";
 
 describe("workspace room layout", () => {
   it("lets every station be reached from its standing point", () => {
@@ -15,5 +15,17 @@ describe("workspace room layout", () => {
     expect(nearestStation(0, 0)).toBeNull();
     expect(stationHref("n1", STATIONS.find((s) => s.key === "game")!)).toBe("/game/n1");
     expect(stationHref("n1", STATIONS[0]!)).toBe("/workspaces/n1");
+  });
+});
+
+describe("solid furniture", () => {
+  it("pushes a walker out of furniture but leaves standing points free", () => {
+    const shelf = STATIONS[0]!;
+    const pushed = pushOut(shelf.x + 0.2, shelf.z + 0.1, OBSTACLES);
+    expect(Math.hypot(pushed.x - shelf.x, pushed.z - shelf.z)).toBeGreaterThanOrEqual(0.94);
+    for (const station of STATIONS) {
+      const point = standingPoint(station);
+      expect(pushOut(point.x, point.z, OBSTACLES), station.key).toEqual(point);
+    }
   });
 });

@@ -65,7 +65,7 @@ export function BubiBuddy() {
       <div className="relative">
         <button aria-label="Sembunyikan Bubi" className="pointer-events-auto absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm" onClick={() => toggle(true)} type="button"><X aria-hidden="true" className="size-3" /></button>
         <button aria-label="Ajak Bubi bergerak" className="pointer-events-auto block cursor-pointer rounded-2xl" onClick={() => { setTurn((value) => value + 1); setSpeakingFor(pathname); }} type="button">
-          <BubiMascot animation={scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-16 w-auto sm:h-20" decorative emotion={scene.emotion} entering={turn === 0} />
+          <BubiMascot animation={scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-24 sm:h-32" decorative three emotion={scene.emotion} entering={turn === 0} />
         </button>
       </div>
     </aside>

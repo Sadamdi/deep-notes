@@ -158,7 +158,7 @@ def photos():
 def capture():
     accounts = re.findall(r"^(\S+@example\.com) \| (\S+)", pathlib.Path("docs/local/TESTING_ACCOUNTS.local.md").read_text(encoding="utf-8"), re.M)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
         context = browser.new_context(viewport={"width": 1120, "height": 700}, device_scale_factor=12 / 7)
         page = context.new_page()
         page.set_default_timeout(150_000)
@@ -329,7 +329,7 @@ def build_clips():
         listing = "".join(f"file '{(SHOTS / f).as_posix()}'\nduration {d:.3f}\n" for f, d in frames)
         listing += f"file '{(SHOTS / frames[-1][0]).as_posix()}'\n"
         (SHOTS / f"{name}.txt").write_text(listing, encoding="utf-8")
-        ffmpeg("-f", "concat", "-safe", "0", "-i", str(SHOTS / f"{name}.txt"), "-vf", f"crop=iw-378:ih:378:0,fps=30,tpad=stop_mode=clone:stop_duration={DUR[name]},format=yuv420p",
+        ffmpeg("-f", "concat", "-safe", "0", "-i", str(SHOTS / f"{name}.txt"), "-vf", f"crop=iw-206:ih:206:0,fps=30,tpad=stop_mode=clone:stop_duration={DUR[name]},format=yuv420p",
                "-t", str(DUR[name]), "-c:v", "libx264", "-crf", "14", str(WORK / f"{name}.mp4"))
 
 

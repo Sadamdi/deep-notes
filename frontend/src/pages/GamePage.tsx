@@ -14,7 +14,7 @@ export function GamePage() {
       <PageTitle description="Pilih workspace dengan setidaknya tiga bagian materi yang siap dibaca." eyebrow="Sesi dan game" title="Belajar sambil bermain" />
       <section className="grid gap-5 rounded-3xl bg-navy p-6 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-8">
         <div><span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-mint"><Sparkles aria-hidden="true" className="size-4" />Pilihan ganda dari sumbermu</span><h2 className="mt-4 max-w-xl text-2xl font-bold leading-8">Latihan yang tetap terhubung ke materi.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-white/70">Setiap hasil menyimpan penjelasan dan rujukan agar kelompok bisa meninjau kembali topik yang sulit.</p></div>
-        <BubiMascot {...REACTION_FOR_EVENT.greeting} className="mx-auto h-32 w-auto" decorative />
+        <BubiMascot three {...REACTION_FOR_EVENT.greeting} className="mx-auto h-32 w-auto" decorative />
       </section>
       {notebooks.isPending ? <LoadingState label="Memuat workspace…" /> : notebooks.isError ? <ErrorState message={notebooks.error.message} onRetry={() => void notebooks.refetch()} /> : notebooks.data.length === 0 ? <EmptyState action={<Button asChild><Link to="/workspaces/new">Buat workspace</Link></Button>} description="Tambahkan materi dalam workspace sebelum membuat game belajar." title="Belum ada workspace" /> : (
         <div className="grid gap-3 md:grid-cols-2">

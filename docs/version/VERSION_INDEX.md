@@ -5,6 +5,7 @@ Every task gets an entry: a `Plan` before code, `Released` after it is merged an
 
 | Version | Date | Type | Title | Status | File |
 |---|---|---|---|---|---|
+| v0.0.18 | 2026-11-29 | Feature | 3D Bubi and the walkable study room | Released | [v20261129-3d-study-room.md](v20261129-3d-study-room.md) |
 | v0.0.28 | 2026-11-28 | UI / Motion | FigCraft route alignment and reactive Bubi | In Progress | [v20261128-figcraft-reactive-bubi.md](v20261128-figcraft-reactive-bubi.md) |
 | v0.0.27 | 2026-11-28 | UI / Accessibility | Refresh sidebar, Home, and workspace views | In Progress | [v20261128-figma-shell-home-workspaces.md](v20261128-figma-shell-home-workspaces.md) |
 | v0.0.26 | 2026-11-28 | UI / Accessibility | Add shared page motion and branded error recovery | In Progress | [v20261128-page-motion-error-refresh.md](v20261128-page-motion-error-refresh.md) |

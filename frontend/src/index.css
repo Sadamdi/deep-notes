@@ -1430,3 +1430,6 @@
   .desktop-icon-rail .icon-rail-link, .desktop-icon-rail .icon-rail-logout { width: 40px; height: 40px; border-radius: 12px; }
   .desktop-icon-rail .icon-rail-art { width: 20px; height: 20px; }
 }
+
+.world-tag--go { pointer-events: auto; cursor: pointer; }
+.world-tag--go:hover { background: var(--primary); color: var(--primary-foreground); }

@@ -468,7 +468,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         eye.copy(show.scene.eye);
         aim.copy(show.scene.aim);
         // dragging orbits the corner, the wheel moves closer or further
-        const offset = eye.clone().sub(aim).multiplyScalar(zoom).applyAxisAngle(camera.up, THREE.MathUtils.clamp(yaw, -1.2, 1.2));
+        const offset = eye.clone().sub(aim).multiplyScalar(zoom * (camera.aspect < 1 ? (closeUp?.key === "game" ? 2.25 : 1.75) : 1)).applyAxisAngle(camera.up, THREE.MathUtils.clamp(yaw, -1.2, 1.2));
         eye.copy(aim).add(offset);
       } else if (closeUp) {
         // fly in front of the corner; it sits left of centre so the panel has room on the right

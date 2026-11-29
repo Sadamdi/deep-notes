@@ -76,7 +76,7 @@ export function ClassroomScene({ graph, members, notebookId, sourceId, sourceTit
             )}
             <div className="mt-3"><SourcePageDialog notebookId={notebookId} page={current.node.page} sourceId={sourceId} sourceTitle={sourceTitle} /></div>
           </div>
-          <BubiMascot animation={current.children.length ? "write_on_board" : "point_up"} animationKey={selected.turn} className="h-40" decorative emotion="semangat" />
+          <BubiMascot animation={current.children.length ? "write_on_board" : "point_up"} animationKey={selected.turn} className="h-48" decorative emotion="antusias" three />
         </div>
       </div>
 

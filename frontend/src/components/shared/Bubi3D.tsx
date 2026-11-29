@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { Animation, Emotion } from "@deep-notes/shared";
-import { poseFor, REST, type Pose } from "./bubiPose";
+import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "./bubiPose";
 
 const SKIN = 0xbcebda;
 const LIMB = 0xa9e2cf;
@@ -22,7 +22,7 @@ const faces: Record<Emotion, { brow: number; lift: number; eye: number; smile: n
 
 type Rig = ReturnType<typeof buildBubi>;
 
-function buildBubi() {
+export function buildBubi() {
   const mat = (color: number, roughness = 0.38) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
   const skin = mat(SKIN, 0.32);
   skin.side = THREE.DoubleSide;
@@ -102,41 +102,72 @@ function buildBubi() {
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.9, -0.12, 0.12);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.42, 6, 16), limb);
-    arm.position.y = -0.28;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), skin);
-    hand.position.y = -0.56;
-    shoulder.add(arm, hand);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.2, 6, 16), limb);
+    upper.position.y = -0.16;
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.31;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.092, 0.18, 6, 16), limb);
+    fore.position.y = -0.13;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 14), skin);
+    hand.position.y = -0.28;
+    elbow.add(fore, hand);
+    shoulder.add(upper, elbow);
     body.add(shoulder);
-    return shoulder;
+    return { shoulder, elbow, side };
   });
 
-  for (const side of [-1, 1]) {
+  const legs = [-1, 1].map((side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.28, -0.45, 0);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.62, 16), limb);
-    leg.position.set(side * 0.28, -0.74, 0);
+    leg.position.set(0, -0.29, 0);
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 16), mat(SHOE));
     shoe.scale.set(1.25, 0.62, 1.35);
-    shoe.position.set(side * 0.31, -1.09, 0.08);
+    shoe.position.set(side * 0.03, -0.64, 0.08);
     const lace = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 8, 20, Math.PI), white);
-    lace.position.set(side * 0.31, -1.03, 0.27);
-    root.add(leg, shoe, lace);
-  }
+    lace.position.set(side * 0.03, -0.58, 0.27);
+    hip.add(leg, shoe, lace);
+    root.add(hip);
+    return hip;
+  });
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.72, 40), new THREE.MeshBasicMaterial({ color: 0x143c49, transparent: true, opacity: 0.12, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -1.2;
   root.add(shadow);
 
-  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, shadow };
+  const hem = Float32Array.from(position.array);
+  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem };
 }
 
-function apply(rig: Rig, pose: Pose) {
+// the scalloped hem trails behind the body like jelly
+export function wobble(rig: Rig, time: number, energy: number) {
+  const position = rig.dome.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i += 1) {
+    const x = rig.hem[i * 3]!;
+    const y = rig.hem[i * 3 + 1]!;
+    const z = rig.hem[i * 3 + 2]!;
+    if (y > -0.05) continue;
+    const depth = Math.min(1, (-y - 0.05) / 0.55);
+    const wave = Math.sin(time * 6 + Math.atan2(x, z) * 3) * (0.018 + energy) * depth;
+    position.setXYZ(i, x * (1 + wave), y + wave * 0.6, z * (1 + wave));
+  }
+  position.needsUpdate = true;
+  rig.dome.computeVertexNormals();
+}
+
+export function apply(rig: Rig, pose: Pose) {
   rig.body.position.y = pose.lift;
   rig.body.scale.set(1 + (1 - pose.stretch) * 0.5, pose.stretch, 1 + (1 - pose.stretch) * 0.5);
   rig.body.rotation.set(pose.lean, pose.spin, pose.sway);
   rig.head.rotation.set(pose.nod, pose.turn, pose.tilt);
-  rig.arms[0]!.rotation.set(pose.leftForward, 0, -pose.leftRaise);
-  rig.arms[1]!.rotation.set(pose.rightForward, 0, pose.rightRaise);
+  rig.root.position.x = pose.slide;
+  rig.arms[0]!.shoulder.rotation.set(pose.leftForward, 0, -pose.leftRaise);
+  rig.arms[1]!.shoulder.rotation.set(pose.rightForward, 0, pose.rightRaise);
+  rig.arms.forEach(({ elbow, side }) => { elbow.rotation.z = side * pose.elbow; });
+  rig.legs[0]!.rotation.set(pose.step, 0, -Math.max(0, pose.step) * 0.5);
+  rig.legs[1]!.rotation.set(-pose.step, 0, Math.max(0, -pose.step) * 0.5);
+  rig.legs.forEach((leg) => { leg.position.y = -0.45 + pose.lift * 0.8; });
   rig.shadow.scale.setScalar(Math.max(0.55, 1 - pose.lift * 0.9));
 }
 
@@ -203,6 +234,11 @@ export default function Bubi3D({ emotion, motion, playKey, speaking = false, onR
     watcher?.observe(element);
 
     const pose: Pose = { ...REST };
+    const speed = Object.fromEntries(Object.keys(REST).map((key) => [key, 0])) as Pose;
+    let spontaneous: { clip: Animation; at: number } | null = null;
+    let nextAction = performance.now() / 1000 + 1.6;
+    let previous: Animation | null = null;
+    const glance = { x: 0, y: 0, next: 2 };
     const face = { ...faces[live.current.emotion] };
     const gaze = { x: 0, y: 0 };
     let nextBlink = 1.5;
@@ -215,15 +251,34 @@ export default function Bubi3D({ emotion, motion, playKey, speaking = false, onR
       if (!visible || document.hidden) return;
       const time = now / 1000;
       const { motion: clip, startedAt, emotion: mood, speaking: talking } = live.current;
-      const target = poseFor(clip, Math.max(0, (now - startedAt) / 1000), time);
-      // exponential damping turns every pose change into a smooth transition
-      for (const key of Object.keys(pose) as (keyof Pose)[]) pose[key] = THREE.MathUtils.damp(pose[key], target[key], 11, delta);
+      const since = Math.max(0, (now - startedAt) / 1000);
+      const busy = talking || (clip !== "idle" && since <= GESTURE_SECONDS);
+      if (busy) { spontaneous = null; nextAction = time + 2; }
+      else if (spontaneous && time - spontaneous.at > GESTURE_SECONDS) { spontaneous = null; nextAction = time + 1.2 + Math.random() * 2.5; }
+      else if (!spontaneous && time > nextAction) {
+        const choices = IDLE_ACTIONS.filter((name) => name !== previous);
+        previous = choices[Math.floor(Math.random() * choices.length)]!;
+        spontaneous = { clip: previous, at: time };
+      }
+      const target = spontaneous ? poseFor(spontaneous.clip, time - spontaneous.at, time) : poseFor(clip, since, time);
+      // a slightly under-damped spring gives overshoot and settle instead of a robotic glide
+      for (const key of Object.keys(pose) as (keyof Pose)[]) {
+        if (key === "spin" && target.spin === 0 && pose.spin > Math.PI) pose.spin -= Math.PI * 2;
+        speed[key] += ((target[key] - pose[key]) * 130 - speed[key] * 15) * delta;
+        pose[key] += speed[key] * delta;
+      }
+      if (time > glance.next) {
+        glance.x = Math.random() * 1.2 - 0.6;
+        glance.y = Math.random() * 0.8 - 0.4;
+        glance.next = time + 0.9 + Math.random() * 2.2;
+      }
       const wanted = faces[mood];
       for (const key of Object.keys(face) as (keyof typeof face)[]) face[key] = THREE.MathUtils.damp(face[key], wanted[key], 8, delta);
-      gaze.x = THREE.MathUtils.damp(gaze.x, look.x, 6, delta);
-      gaze.y = THREE.MathUtils.damp(gaze.y, look.y, 6, delta);
+      gaze.x = THREE.MathUtils.damp(gaze.x, THREE.MathUtils.clamp(look.x + glance.x * 0.6, -1, 1), 9, delta);
+      gaze.y = THREE.MathUtils.damp(gaze.y, THREE.MathUtils.clamp(look.y + glance.y * 0.6, -1, 1), 9, delta);
 
       apply(rig, pose);
+      wobble(rig, time, Math.min(0.07, Math.abs(speed.lift) * 0.12 + Math.abs(speed.sway) * 0.1));
       rig.head.rotation.y += gaze.x * 0.22;
       rig.head.rotation.x += gaze.y * 0.12;
 

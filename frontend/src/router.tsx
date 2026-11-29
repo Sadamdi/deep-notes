@@ -35,6 +35,8 @@ const WorkspaceDiscussionPage = lazy(() => import("@/pages/WorkspaceDiscussionPa
 const WorkspaceClassPage = lazy(() => import("@/pages/WorkspaceClassPage").then((module) => ({ default: module.WorkspaceClassPage })));
 const WorkspaceVisualizationPage = lazy(() => import("@/pages/WorkspaceVisualizationPage").then((module) => ({ default: module.WorkspaceVisualizationPage })));
 
+const WorkspaceWorldPage = lazy(() => import("@/pages/WorkspaceWorldPage").then((module) => ({ default: module.WorkspaceWorldPage })));
+
 function screen(Page: LazyExoticComponent<ComponentType>) {
   return <RouteErrorBoundary><PageMotion><Suspense fallback={<main className="page-frame py-10"><LoadingState label="Menyiapkan halaman…"/></main>}><Page/></Suspense></PageMotion></RouteErrorBoundary>;
 }
@@ -69,6 +71,7 @@ export const router = createBrowserRouter([
       { path: "/workspaces/:notebookId/notes", element: screen(WorkspaceNotesPage) },
       { path: "/workspaces/:notebookId/discussion", element: screen(WorkspaceDiscussionPage) },
       { path: "/workspaces/:notebookId/class", element: screen(WorkspaceClassPage) },
+      { path: "/workspaces/:notebookId/world", element: screen(WorkspaceWorldPage) },
       { path: "/workspaces/:notebookId/visualization", element: screen(WorkspaceVisualizationPage) },
       { path: "/workspaces/:notebookId/sources/:sourceId/map", element: screen(MindMapPage) },
       { path: "/game/:notebookId/sessions/:sessionId", element: screen(GameSessionPage) },

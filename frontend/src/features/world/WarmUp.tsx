@@ -25,7 +25,7 @@ export function WarmUp({ notebookId, topic, sourceIds }: { notebookId: string; t
   return (
     <section aria-label="Pemanasan bareng Bubi" className="rounded-3xl border bg-card p-4 text-foreground">
       <div className="flex items-start gap-3">
-        <BubiMascot animation={recap.isPending ? "think" : beat?.animation ?? "wave"} animationKey={`${lesson?.id}:${step}`} className="h-24 shrink-0" decorative emotion={beat?.emotion ?? "antusias"} speaking={Boolean(beat)} three={Boolean(lesson)} />
+        <BubiMascot animation={recap.isPending ? "think" : beat?.animation ?? "wave"} animationKey={`${lesson?.id}:${step}`} className="h-24 shrink-0" decorative emotion={beat?.emotion ?? "antusias"} speaking={Boolean(beat)} />
         <div className="min-w-0 flex-1 space-y-2">
           <h2 className="font-bold text-navy">Pemanasan bareng Bubi</h2>
           <div aria-live="polite" className="text-sm leading-6">

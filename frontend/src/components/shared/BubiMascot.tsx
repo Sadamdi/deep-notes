@@ -28,6 +28,8 @@ const Bubi3D = lazy(() => import("./Bubi3D"));
 function canRender3D() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  // automated browsers draw WebGL in software; they get the 2D mascot unless a run asks for 3D
+  if (navigator.webdriver && window.localStorage.getItem("deep-notes:bubi3d") !== "on") return false;
   return "WebGLRenderingContext" in window;
 }
 
@@ -179,7 +181,7 @@ type BubiMascotProps = {
   three?: boolean;
 };
 
-export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false, speaking = false, entering = false, three = false }: BubiMascotProps) {
+export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false, speaking = false, entering = false, three }: BubiMascotProps) {
   const currentEmotion = getBubiArtwork(emotion);
   const motion = getBubiMotion(animation, availableAnimations);
   const instancePrefix = `bubi-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -230,7 +232,9 @@ export function BubiMascot({ emotion = "idle", animation, availableAnimations, a
   }, []);
 
   const [failed3D, setFailed3D] = useState(false);
-  const use3D = three && !failed3D && canRender3D();
+  // large mascots are 3D unless told otherwise; avatars and inline spinners stay light
+  const large = /(^|\s)h-(20|24|28|32|36|40|44|48|64)(\s|$)/.test(className ?? "");
+  const use3D = (three ?? large) && !failed3D && canRender3D();
   const artworkName = activeLoad?.artworkEmotion ?? currentEmotion;
   const accessibleName = label ?? `Bubi ${emotionNames[artworkName]}`;
   return (

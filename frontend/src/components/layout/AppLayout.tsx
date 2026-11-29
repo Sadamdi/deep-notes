@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AppDialog } from "@/components/shared/AppDialog";
 import { useLogout } from "@/features/auth/useAuth";
 import { NotificationCenter, NotificationTrigger } from "@/components/layout/NotificationCenter";
+import { BubiBuddy } from "@/components/layout/BubiBuddy";
 
 const desktopLinks = [
   { to: "/home", label: "Beranda", key: "home", icon: Home, asset: "home" },
@@ -106,6 +107,7 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
           {logoutError && <p className="mb-4 rounded-xl bg-destructive/5 p-3 text-sm text-destructive" role="alert">{logoutError}</p>}
           {children}
         </main>
+        <BubiBuddy />
         <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-card/95 px-2 py-2 backdrop-blur-lg lg:hidden">
           {mobileLinks.slice(0, 3).map(({ to, label, icon: Icon }) => (
             <Link aria-current={location.pathname.startsWith(to) ? "page" : undefined} className={`mobile-nav-link ${location.pathname.startsWith(to) ? "mobile-nav-link-active" : ""}`} key={to} to={to}>

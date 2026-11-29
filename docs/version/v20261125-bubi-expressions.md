@@ -5,7 +5,7 @@
 | **Version** | v0.0.5 |
 | **Date** | 2026-11-25 |
 | **Status** | In Progress |
-| **Author** | Codex + Deep Notes team |
+| **Author** | Deep Notes team |
 | **Type** | Feature |
 | **Area** | frontend / docs |
 | **Branch** | `codex/frontend-agent-guidance` |

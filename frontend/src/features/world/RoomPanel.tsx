@@ -11,6 +11,7 @@ import { BubiLoading } from "@/components/shared/PageStates";
 import { SourcePageDialog } from "@/features/sources/SourcePageDialog";
 import { api } from "@/lib/api";
 import { suggestStudy } from "./recommend";
+import { WarmUp } from "./WarmUp";
 
 export type RoomKind = "game" | "companion";
 
@@ -51,6 +52,7 @@ function GameRoom({ notebookId, suggestion }: RoomProps) {
         <Button disabled={create.isPending} onClick={() => create.mutate({ ...(suggestion.topic ? { focusTopic: suggestion.topic } : {}), ...(suggestion.gameTypes ? { gameTypes: suggestion.gameTypes } : {}) })} type="button">
           {create.isPending ? <BubiLoading label="Bubi sedang menyiapkan sesi…" variant="compact" /> : "Main sesuai saran Bubi"}
         </Button>
+        <WarmUp notebookId={notebookId} topic={suggestion.topic} />
         <p className="text-sm font-semibold text-navy">Atau pilih sendiri</p>
         <div className="flex flex-wrap gap-2">{games.map((game) => <Button disabled={create.isPending} key={game.key} onClick={() => create.mutate({ gameTypes: [game.key] })} size="sm" type="button" variant="outline">{game.label}</Button>)}</div>
         {create.isError && <p className="text-sm text-destructive" role="alert">{create.error.message}</p>}

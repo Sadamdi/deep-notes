@@ -16,3 +16,6 @@ Character movement is scripted by the app, not decided by AI. Member characters 
 
 ## Design flow
 `docs/design/deep-notes-ruang-3d-flow.figcraft`.
+
+## Warm-up before games
+"Pemanasan bareng Bubi" is on the game setup page, the waiting lobby and the 3D game room: on request it asks the companion for three key points from the same sources, with page references. It runs before the round timer, so speed points are not affected.

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
+import { buildStationScene, type RoomContent, type StationScene } from "./stationScene";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
 export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void };
@@ -15,6 +16,8 @@ type Props = {
   onOpen: (station: Station) => void;
   onEntered: (station: Station) => void;
   onFail: () => void;
+  content: RoomContent;
+  onPick: (sourceId: string) => void;
   handle: { current: WorldHandle | null };
 };
 
@@ -112,11 +115,11 @@ function furniture(station: Station) {
   return group;
 }
 
-export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle }: Props) {
+export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const live = useRef({ follow, onNear, onOpen, onEntered });
-  live.current = { follow, onNear, onOpen, onEntered };
+  const live = useRef({ follow, onNear, onOpen, onEntered, content, onPick });
+  live.current = { follow, onNear, onOpen, onEntered, content, onPick };
 
   useEffect(() => {
     const element = host.current;
@@ -216,9 +219,29 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let near: Station | null = null;
     let entry: { station: Station; door: THREE.Group; at: number | null } | null = null;
     let closeUp: Station | null = null;
+    let show: { scene: StationScene; at: number } | null = null;
+    const clearShow = () => {
+      show?.scene.dispose();
+      show = null;
+      me.root.visible = true;
+      bubi.visible = true;
+      others.forEach((friend) => { friend.root.visible = true; });
+      overlay.classList.remove("world-labels--hidden");
+    };
     handle.current = {
-      walkTo: (station) => { entry = null; closeUp = null; target = { ...standingPoint(station), open: station }; },
-      focus: (station) => { closeUp = station; if (!doors.has(station.key)) target = { ...standingPoint(station) }; },
+      walkTo: (station) => { yaw = 0; clearShow(); entry = null; closeUp = null; target = { ...standingPoint(station), open: station }; },
+      focus: (station) => {
+        yaw = 0;
+        zoom = 1;
+        clearShow();
+        closeUp = station;
+        show = { scene: buildStationScene(station, live.current.content), at: performance.now() / 1000 };
+        scene.add(show.scene.group);
+        me.root.visible = false;
+        bubi.visible = false;
+        others.forEach((friend) => { friend.root.visible = false; });
+        overlay.classList.add("world-labels--hidden");
+        if (!doors.has(station.key)) target = { ...standingPoint(station) }; },
       enter: (station) => {
         const door = doors.get(station.key);
         if (!door) return;
@@ -226,6 +249,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         target = { x: door.position.x, z: door.position.z + 0.8 };
       },
       leave: () => {
+        clearShow();
         closeUp = null;
         if (!entry) return;
         me.root.scale.setScalar(1);
@@ -257,6 +281,11 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const click = (event: PointerEvent) => {
       const bounds = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1), camera);
+      if (show) {
+        const picked = show.scene.pick(ray);
+        if (picked) live.current.onPick(picked);
+        return;
+      }
       if (ray.intersectObject(rig.root, true).length) {
         said = (said + 1) % chat.length;
         bubble.textContent = chat[said]!;
@@ -273,13 +302,18 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const shift = event.clientX - drag.x;
       drag.moved += Math.abs(shift);
       drag.x = event.clientX;
-      yaw = THREE.MathUtils.clamp(yaw - shift * 0.005, -0.9, 0.9);
+      yaw -= shift * 0.006;
     };
     // a press that barely moved is a tap on the floor or on Bubi; otherwise it turned the camera
     const release = (event: PointerEvent) => { if (drag && drag.moved < 8) click(event); drag = null; };
     renderer.domElement.addEventListener("pointerdown", press);
     window.addEventListener("pointermove", turn);
     renderer.domElement.addEventListener("pointerup", release);
+    let zoom = 1;
+    const wheel = (event: WheelEvent) => { event.preventDefault(); zoom = THREE.MathUtils.clamp(zoom + event.deltaY * 0.001, 0.55, 1.6); };
+    renderer.domElement.addEventListener("wheel", wheel, { passive: false });
+    const rotate = (event: Event) => { yaw += (event as CustomEvent<number>).detail; };
+    element.addEventListener("world-rotate", rotate);
 
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = element;
@@ -429,14 +463,21 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const eye = new THREE.Vector3();
       const aim = new THREE.Vector3();
       const narrow = camera.aspect < 1 ? 1.35 : 1;
-      if (closeUp) {
+      if (show) {
+        show.scene.update(time - show.at);
+        eye.copy(show.scene.eye);
+        aim.copy(show.scene.aim);
+        // dragging orbits the corner, the wheel moves closer or further
+        const offset = eye.clone().sub(aim).multiplyScalar(zoom).applyAxisAngle(camera.up, THREE.MathUtils.clamp(yaw, -1.2, 1.2));
+        eye.copy(aim).add(offset);
+      } else if (closeUp) {
         // fly in front of the corner; it sits left of centre so the panel has room on the right
         const side = camera.aspect > 1 ? 1.1 : 0;
         eye.set(closeUp.x * 0.7 + side, 2.7, closeUp.z + 4.6);
         aim.set(closeUp.x + side, 1.1, closeUp.z);
       } else {
-        eye.set(focus.x + Math.sin(yaw) * 7 * narrow, 4.4 * narrow, focus.z + Math.cos(yaw) * 7 * narrow);
-        aim.set(focus.x, 0.9, focus.z - Math.cos(yaw) * 0.8);
+        eye.set(focus.x + Math.sin(yaw) * 7 * narrow * zoom, 4.4 * narrow * zoom, focus.z + Math.cos(yaw) * 7 * narrow * zoom);
+        aim.set(focus.x - Math.sin(yaw) * 0.8, 0.9, focus.z - Math.cos(yaw) * 0.8);
       }
       const glide = 1 - Math.exp(-delta * 4.5);
       camera.position.lerp(eye, glide);
@@ -455,12 +496,15 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
 
     return () => {
       renderer.setAnimationLoop(null);
+      show?.scene.dispose();
       handle.current = null;
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       renderer.domElement.removeEventListener("pointerdown", press);
       window.removeEventListener("pointermove", turn);
       renderer.domElement.removeEventListener("pointerup", release);
+      renderer.domElement.removeEventListener("wheel", wheel);
+      element.removeEventListener("world-rotate", rotate);
       sizes?.disconnect();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;

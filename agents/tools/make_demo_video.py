@@ -194,6 +194,12 @@ def capture():
             page.screenshot(path=str(path))
             frames.append((path.name, seconds))
 
+        def live(name, seconds, step=0.12):
+            # one screenshot per step keeps Bubi's gestures visible
+            for _ in range(max(1, round(seconds / step))):
+                snap(name, step)
+                page.wait_for_timeout(int(step * 1000))
+
         def show(url, text):
             page.goto(url)
             page.wait_for_load_state("networkidle")
@@ -205,7 +211,7 @@ def capture():
             page.wait_for_timeout(500)
 
         show(base, "Belajar bersama Bubi")
-        snap("home", DUR["home"])
+        live("home", DUR["home"])
 
         scroll_to(page.get_by_text("Belajar bersama Bubi").first, 110)
         box = page.get_by_label("Tanyakan sesuatu")
@@ -280,10 +286,10 @@ def capture():
         page.wait_for_timeout(3000)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(600)
-        snap("game", 5)
+        live("game", 5)
 
         show(f"{base}/team", "Kontribusi")
-        snap("team", DUR["team"])
+        live("team", DUR["team"])
 
         if not api("GET", f"/notebooks/{notebook}/notes"):
             api("POST", f"/notebooks/{notebook}/notes", {"title": "Ringkasan topologi bintang", "body": "Semua perangkat terhubung ke switch pusat. Jika satu kabel putus, hanya satu perangkat yang terdampak.", "sourceId": source, "page": None})

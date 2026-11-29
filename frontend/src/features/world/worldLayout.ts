@@ -37,3 +37,27 @@ export function standingPoint(station: Station) {
   const length = Math.hypot(station.x, station.z) || 1;
   return { x: station.x - (station.x / length) * 1.2, z: station.z - (station.z / length) * 1.2 };
 }
+
+export type Obstacle = { x: number; z: number; r: number };
+
+/** Furniture and plants: walkers are pushed to the edge of these circles. */
+export const OBSTACLES: readonly Obstacle[] = [
+  ...STATIONS.map((station) => ({ x: station.x, z: station.z, r: 0.95 })),
+  { x: -7.2, z: 5, r: 0.55 }, { x: 7.2, z: 5, r: 0.55 }, { x: -7.2, z: -1, r: 0.55 }, { x: 7.2, z: -1, r: 0.55 },
+];
+
+/** Moves a point out of every circle it overlaps, so a walker slides around things instead of through them. */
+export function pushOut(x: number, z: number, obstacles: readonly Obstacle[]) {
+  let px = x;
+  let pz = z;
+  for (const item of obstacles) {
+    const dx = px - item.x;
+    const dz = pz - item.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance >= item.r) continue;
+    const scale = item.r / (distance || 1);
+    px = item.x + (distance ? dx * scale : item.r);
+    pz = item.z + dz * scale;
+  }
+  return clampToRoom(px, pz);
+}

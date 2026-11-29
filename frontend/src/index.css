@@ -1412,3 +1412,7 @@
 .world-tag--me { background: var(--primary); color: var(--primary-foreground); }
 .world-tag--bubi { white-space: normal; width: max-content; border-radius: 12px; font-weight: 500; }
 @media (max-width: 640px) { .world-tag { font-size: 9px; padding: 1px 6px; } }
+
+.world-room { animation: world-room-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes world-room-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .world-room { animation: none; } }

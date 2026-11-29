@@ -1406,3 +1406,9 @@
 /* The 3D Bubi animates itself, so the SVG body keyframes must not move its canvas too. */
 .bubi-mascot-art--3d { display: block; width: auto !important; aspect-ratio: 1 / 1; }
 .bubi-mascot-motion__pose[data-3d] { animation: none !important; transform: none !important; }
+
+/* name tags that float over the 3D room */
+.world-tag { position: absolute; top: 0; left: 0; max-width: 12rem; border-radius: 999px; background: var(--card); color: var(--foreground); padding: 2px 10px; font-size: 11px; font-weight: 600; text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); white-space: nowrap; }
+.world-tag--me { background: var(--primary); color: var(--primary-foreground); }
+.world-tag--bubi { white-space: normal; width: max-content; border-radius: 12px; font-weight: 500; }
+@media (max-width: 640px) { .world-tag { font-size: 9px; padding: 1px 6px; } }

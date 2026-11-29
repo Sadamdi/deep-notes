@@ -126,7 +126,7 @@ export function CompanionPage() {
 
         <section className="space-y-4">
           {explain.isPending ? <div className="rounded-3xl bg-secondary p-6">
-            <BubiMascot {...REACTION_FOR_EVENT.waiting_for_ai} className="mx-auto h-28 w-auto" decorative label="Bubi sedang memeriksa materi workspace" />
+            <BubiMascot three {...REACTION_FOR_EVENT.waiting_for_ai} className="mx-auto h-28 w-auto" decorative label="Bubi sedang memeriksa materi workspace" />
             <p className="mt-3 text-center text-sm font-semibold text-navy" role="status">Bubi sedang memeriksa materi workspace…</p>
           </div> : performance ? <>
             <div className={`rounded-3xl p-5 sm:p-6 ${performance.grounded ? "bg-secondary/70" : "bg-warning/30"}`}>
@@ -172,7 +172,7 @@ export function CompanionPage() {
               <div className="mt-3 flex flex-wrap gap-2">{performance.followUps.map((followUp) => <Button key={followUp} onClick={() => { setQuestion(followUp); submitQuestion(followUp); }} size="sm" variant="outline">{followUp}</Button>)}</div>
             </div>}
           </> : <div className="rounded-3xl border border-dashed bg-card p-8 text-center">
-            <BubiMascot emotion="idle" className="mx-auto h-32 w-auto" decorative />
+            <BubiMascot three emotion="idle" className="mx-auto h-32 w-auto" decorative />
             <h2 className="mt-4 font-bold text-navy">Tanyakan satu topik</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Bubi akan mengambil penjelasan dan sitasi hanya dari sumber yang bisa dibaca di workspace.</p>
           </div>}

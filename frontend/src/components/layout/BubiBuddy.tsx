@@ -1,0 +1,73 @@
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { useLocation } from "react-router";
+import type { Animation, Emotion } from "@deep-notes/shared";
+import { BubiMascot } from "@/components/shared/BubiMascot";
+
+type Scene = { match: RegExp; emotion: Emotion; line: string; moves: readonly Animation[] };
+
+// Game, quiz, companion and classroom screens are left out: they already have their own Bubi stage.
+const scenes: readonly Scene[] = [
+  { match: /^\/(home|following|saved)$/, emotion: "senang", line: "Hai! Mau lanjut belajar apa hari ini?", moves: ["wave", "nod", "jump"] },
+  { match: /^\/discover$/, emotion: "antusias", line: "Cari ruang belajar yang cocok untukmu.", moves: ["hold_magnifier", "point_left", "lean_in"] },
+  { match: /^\/workspaces$/, emotion: "senang", line: "Pilih ruang belajarmu.", moves: ["point_up", "wave", "nod"] },
+  { match: /^\/workspaces\/new$/, emotion: "antusias", line: "Beri judul yang jelas supaya teman mudah menemukan.", moves: ["write_on_board", "thumbs_up", "lean_in"] },
+  { match: /^\/workspaces\/[^/]+\/team$/, emotion: "semangat", line: "Lihat topik yang masih perlu diulang bersama.", moves: ["point_up", "clap", "think"] },
+  { match: /^\/workspaces\/[^/]+\/notes$/, emotion: "senang", line: "Catat dengan kata-katamu sendiri.", moves: ["write_on_board", "nod", "thumbs_up"] },
+  { match: /^\/workspaces\/[^/]+\/discussion$/, emotion: "antusias", line: "Ada yang mau ditanyakan ke teman?", moves: ["raise_hand", "lean_in", "nod"] },
+  { match: /^\/workspaces\/[^/]+\/(visualization|sources\/[^/]+\/map)$/, emotion: "antusias", line: "Ikuti hubungan antar konsepnya.", moves: ["point_left", "think", "hold_magnifier"] },
+  { match: /^\/workspaces\/[^/]+$/, emotion: "senang", line: "Aku bantu baca materinya. Tanyakan saja.", moves: ["read_book", "point_left", "nod"] },
+  { match: /^\/(profile|users\/[^/]+)$/, emotion: "semangat", line: "Jaga streak belajarmu!", moves: ["celebrate", "dance", "thumbs_up"] },
+  { match: /^\/friends$/, emotion: "senang", line: "Belajar lebih seru bareng teman.", moves: ["wave", "clap", "jump"] },
+  { match: /^\/(studio|studio\/preview\/[^/]+)$/, emotion: "antusias", line: "Tulis ulang yang sudah kamu pahami.", moves: ["write_on_board", "think", "thumbs_up"] },
+  { match: /^\/account$/, emotion: "idle", line: "Atur akunmu dengan tenang.", moves: ["nod", "wave"] },
+];
+
+const MOVE_EVERY_MS = 6000;
+const HIDDEN_KEY = "deep-notes:bubi-buddy-hidden";
+
+export const buddySceneFor = (pathname: string) => scenes.find((scene) => scene.match.test(pathname));
+
+function readHidden() {
+  try { return window.localStorage.getItem(HIDDEN_KEY) === "1"; } catch { return false; }
+}
+
+function storeHidden(value: boolean) {
+  try { window.localStorage.setItem(HIDDEN_KEY, value ? "1" : "0"); } catch { /* the choice just lasts for this visit */ }
+}
+
+export function BubiBuddy() {
+  const { pathname } = useLocation();
+  const scene = buddySceneFor(pathname);
+  const [turn, setTurn] = useState(0);
+  const [hidden, setHidden] = useState(readHidden);
+  const [speakingFor, setSpeakingFor] = useState("");
+
+  useEffect(() => {
+    setTurn(0);
+    setSpeakingFor(pathname);
+    const move = window.setInterval(() => setTurn((value) => value + 1), MOVE_EVERY_MS);
+    const quiet = window.setTimeout(() => setSpeakingFor(""), MOVE_EVERY_MS);
+    return () => { window.clearInterval(move); window.clearTimeout(quiet); };
+  }, [pathname]);
+
+  if (!scene) return null;
+
+  const toggle = (value: boolean) => { setHidden(value); storeHidden(value); };
+
+  if (hidden) {
+    return <button className="fixed bottom-20 right-3 z-20 rounded-full border bg-card px-3 py-2 text-xs font-semibold text-navy shadow-md lg:bottom-4" onClick={() => toggle(false)} type="button">Panggil Bubi</button>;
+  }
+
+  return (
+    <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:bottom-4 lg:right-4">
+      {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card px-3 py-2 text-xs leading-5 text-navy shadow-md">{scene.line}</p>}
+      <div className="relative">
+        <button aria-label="Sembunyikan Bubi" className="pointer-events-auto absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm" onClick={() => toggle(true)} type="button"><X aria-hidden="true" className="size-3" /></button>
+        <button aria-label="Ajak Bubi bergerak" className="pointer-events-auto block cursor-pointer rounded-2xl" onClick={() => { setTurn((value) => value + 1); setSpeakingFor(pathname); }} type="button">
+          <BubiMascot animation={scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-16 w-auto sm:h-20" decorative emotion={scene.emotion} entering={turn === 0} />
+        </button>
+      </div>
+    </aside>
+  );
+}

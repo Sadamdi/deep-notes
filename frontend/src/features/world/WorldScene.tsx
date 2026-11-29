@@ -6,7 +6,7 @@ import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
-export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; leave: () => void };
+export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void };
 
 type Props = {
   friends: readonly string[];
@@ -177,7 +177,10 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       tags.push({ element: node, anchor });
       return node;
     };
-    STATIONS.forEach((station) => tag(station.label, "", () => new THREE.Vector3(station.x, 2.35, station.z)));
+    STATIONS.forEach((station) => {
+      const node = tag(station.label, "world-tag--go", () => new THREE.Vector3(station.x, 2.35, station.z));
+      node.addEventListener("click", () => live.current.onOpen(station));
+    });
 
     const me = person(0x25b8a8);
     me.root.position.set(0, 0, 1);
@@ -212,8 +215,10 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let target: { x: number; z: number; open?: Station } | null = null;
     let near: Station | null = null;
     let entry: { station: Station; door: THREE.Group; at: number | null } | null = null;
+    let closeUp: Station | null = null;
     handle.current = {
-      walkTo: (station) => { entry = null; target = { ...standingPoint(station), open: station }; },
+      walkTo: (station) => { entry = null; closeUp = null; target = { ...standingPoint(station), open: station }; },
+      focus: (station) => { closeUp = station; if (!doors.has(station.key)) target = { ...standingPoint(station) }; },
       enter: (station) => {
         const door = doors.get(station.key);
         if (!door) return;
@@ -221,6 +226,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         target = { x: door.position.x, z: door.position.z + 0.8 };
       },
       leave: () => {
+        closeUp = null;
         if (!entry) return;
         me.root.scale.setScalar(1);
         bubi.scale.setScalar(1);
@@ -305,6 +311,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let errandStation = STATIONS[1]!;
     let waitUntil = 0;
     const focus = me.root.position.clone();
+    camera.position.set(0, 4.4, 8);
+    const gazeAt = new THREE.Vector3(0, 0.9, 0);
     let last = performance.now();
 
     renderer.setAnimationLoop((now: number) => {
@@ -376,8 +384,13 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
 
       // Bubi follows when asked, otherwise strolls between stations
       let goal: { x: number; z: number } | null = null;
-      if (entry?.at != null) {
+      if (entry?.at != null && Number.isFinite(entry.at)) {
         // the door animation moves Bubi
+      } else if (closeUp) {
+        if (entry) bubi.scale.setScalar(1);
+        const side = { x: closeUp.x - 1.6, z: closeUp.z + 0.3 };
+        if (Math.hypot(side.x - bubi.position.x, side.z - bubi.position.z) > 0.2) goal = side;
+        bubble.textContent = closeUp.hint;
       } else if (live.current.follow) {
         if (Math.hypot(position.x - bubi.position.x, position.z - bubi.position.z) > 1.5) goal = position;
         if (time > chatting) bubble.textContent = near ? near.hint : moving ? "Aku ikut! Ke mana kita?" : "Klik aku kalau mau ngobrol.";
@@ -413,9 +426,22 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       wobble(rig, time, walking ? 0.03 : 0);
 
       focus.lerp(position, 1 - Math.exp(-delta * 7));
+      const eye = new THREE.Vector3();
+      const aim = new THREE.Vector3();
       const narrow = camera.aspect < 1 ? 1.35 : 1;
-      camera.position.set(focus.x + Math.sin(yaw) * 7 * narrow, 4.4 * narrow, focus.z + Math.cos(yaw) * 7 * narrow);
-      camera.lookAt(focus.x, 0.9, focus.z - Math.cos(yaw) * 0.8);
+      if (closeUp) {
+        // fly in front of the corner; it sits left of centre so the panel has room on the right
+        const side = camera.aspect > 1 ? 1.1 : 0;
+        eye.set(closeUp.x * 0.7 + side, 2.7, closeUp.z + 4.6);
+        aim.set(closeUp.x + side, 1.1, closeUp.z);
+      } else {
+        eye.set(focus.x + Math.sin(yaw) * 7 * narrow, 4.4 * narrow, focus.z + Math.cos(yaw) * 7 * narrow);
+        aim.set(focus.x, 0.9, focus.z - Math.cos(yaw) * 0.8);
+      }
+      const glide = 1 - Math.exp(-delta * 4.5);
+      camera.position.lerp(eye, glide);
+      gazeAt.lerp(aim, glide);
+      camera.lookAt(gazeAt);
       renderer.render(scene, camera);
 
       const width = element.clientWidth;
@@ -450,7 +476,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
   }, [friends.join("|")]);
 
   return (
-    <div className="relative h-[62vh] min-h-96 overflow-hidden rounded-3xl border bg-secondary">
+    <div className="relative size-full overflow-hidden bg-secondary">
       <div className="size-full" ref={host} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" ref={labels} />
     </div>

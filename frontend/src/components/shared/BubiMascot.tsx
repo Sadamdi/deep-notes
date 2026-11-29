@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ANIMATIONS, emotionSchema, type Animation, type Emotion } from "@deep-notes/shared";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +51,15 @@ const armAnatomy: Record<Emotion, Record<Exclude<BubiPart, "head">, readonly str
   },
 };
 
+const mouthAnatomy: Record<Emotion, string> = {
+  idle: "Vector 15",
+  senang: "Vector 27",
+  sedih: "Vector 27",
+  marah: "Vector 27",
+  antusias: "Vector 27",
+  semangat: "Vector 27",
+};
+
 type PreparedArtwork = {
   width: string;
   height: string;
@@ -95,6 +104,11 @@ export function prepareBubiArtwork(svg: string, emotion: Emotion): PreparedArtwo
   const bubiGroup = innerMarkup.match(/(<g\b[^>]*\bid="Bubi[^"]*"[^>]*)(>)/i);
   if (!bubiGroup) return null;
   innerMarkup = innerMarkup.replace(bubiGroup[0], `${bubiGroup[1]} class="bubi-part bubi-part--head"${bubiGroup[2]}`);
+
+  const mouthId = mouthAnatomy[emotion].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mouth = new RegExp(`(<path\\b[^>]*\\bid="${mouthId}"[^>]*)(>)`, "i");
+  if (!mouth.test(innerMarkup)) return null;
+  innerMarkup = innerMarkup.replace(mouth, '$1 class="bubi-part bubi-part--mouth"$2');
 
   for (const [part, ids] of Object.entries(armAnatomy[emotion]) as [Exclude<BubiPart, "head">, readonly string[]][]) {
     for (const id of ids) {
@@ -151,12 +165,17 @@ type BubiMascotProps = {
   className?: string;
   label?: string;
   decorative?: boolean;
+  speaking?: boolean;
+  entering?: boolean;
 };
 
-export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false }: BubiMascotProps) {
+export function BubiMascot({ emotion = "idle", animation, availableAnimations, animationKey, className, label, decorative = false, speaking = false, entering = false }: BubiMascotProps) {
   const currentEmotion = getBubiArtwork(emotion);
   const motion = getBubiMotion(animation, availableAnimations);
   const instancePrefix = `bubi-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const mascotRef = useRef<HTMLSpanElement>(null);
+  const [inViewport, setInViewport] = useState(false);
+  const [documentVisible, setDocumentVisible] = useState(false);
   const [loaded, setLoaded] = useState<{ requestedEmotion: Emotion; artworkEmotion: Emotion; artwork: PreparedArtwork } | null>(null);
   const activeLoad = loaded?.requestedEmotion === currentEmotion ? loaded : null;
   const activeArtwork = useMemo(
@@ -182,49 +201,69 @@ export function BubiMascot({ emotion = "idle", animation, availableAnimations, a
     };
   }, [currentEmotion]);
 
+  useEffect(() => {
+    const mascot = mascotRef.current;
+    if (!mascot) return;
+    if (!("IntersectionObserver" in window)) setInViewport(true);
+    else {
+      const observer = new IntersectionObserver(([entry]) => setInViewport(entry?.isIntersecting ?? false), { rootMargin: "80px" });
+      observer.observe(mascot);
+      return () => observer.disconnect();
+    }
+  }, []);
+
+  useEffect(() => {
+    const updateVisibility = () => setDocumentVisible(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
   const artworkName = activeLoad?.artworkEmotion ?? currentEmotion;
   const accessibleName = label ?? `Bubi ${emotionNames[artworkName]}`;
   return (
-    <span className="bubi-mascot-motion" data-emotion={currentEmotion} data-expression={artworkName}>
-      <span className="bubi-mascot-motion__pose" data-motion={motion} data-motion-fallback={activeArtwork ? undefined : "still"} key={getBubiPlaybackKey(animationKey, currentEmotion, motion)}>
-        {activeArtwork ? (
-          <svg
-            aria-hidden={decorative || undefined}
-            aria-label={decorative ? undefined : accessibleName}
-            className={cn("bubi-mascot-art h-14 w-auto", className)}
-            data-bubi-artwork={artworkName}
-            data-renderer="inline-svg"
-            fill={activeArtwork.fill}
-            focusable="false"
-            height={activeArtwork.height}
-            overflow={activeArtwork.overflow}
-            preserveAspectRatio="none"
-            role={decorative ? undefined : "img"}
-            viewBox={activeArtwork.viewBox}
-            width={activeArtwork.width}
-            xmlns="http://www.w3.org/2000/svg"
-            xmlnsXlink="http://www.w3.org/1999/xlink"
-            dangerouslySetInnerHTML={{ __html: activeArtwork.innerMarkup }}
-          />
-        ) : (
-          <img
-            alt={decorative ? "" : accessibleName}
-            aria-hidden={decorative || undefined}
-            className={cn("bubi-mascot-art h-14 w-auto", className)}
-            data-bubi-artwork={currentEmotion}
-            data-fallback-label="Bubi tenang"
-            data-fallback-src={artworks.idle}
-            data-renderer="image-fallback"
-            onError={(event) => {
-              const image = event.currentTarget;
-              if (image.dataset.fallback === "true" || image.getAttribute("src") === artworks.idle) return;
-              image.dataset.fallback = "true";
-              image.alt = image.dataset.fallbackLabel ?? "";
-              image.src = artworks.idle;
-            }}
-            src={artworks[currentEmotion]}
-          />
-        )}
+    <span className="bubi-mascot-motion" data-bubi-paused={!inViewport || !documentVisible || undefined} data-emotion={currentEmotion} data-expression={artworkName} data-speaking={speaking || undefined} ref={mascotRef}>
+      <span className="bubi-mascot-motion__entrance" data-entering={entering || undefined}>
+        <span className="bubi-mascot-motion__pose" data-motion={motion} data-motion-fallback={activeArtwork ? undefined : "still"} key={getBubiPlaybackKey(animationKey, currentEmotion, motion)}>
+          {activeArtwork ? (
+            <svg
+              aria-hidden={decorative || undefined}
+              aria-label={decorative ? undefined : accessibleName}
+              className={cn("bubi-mascot-art h-14 w-auto", className)}
+              data-bubi-artwork={artworkName}
+              data-renderer="inline-svg"
+              fill={activeArtwork.fill}
+              focusable="false"
+              height={activeArtwork.height}
+              overflow={activeArtwork.overflow}
+              preserveAspectRatio="none"
+              role={decorative ? undefined : "img"}
+              viewBox={activeArtwork.viewBox}
+              width={activeArtwork.width}
+              xmlns="http://www.w3.org/2000/svg"
+              xmlnsXlink="http://www.w3.org/1999/xlink"
+              dangerouslySetInnerHTML={{ __html: activeArtwork.innerMarkup }}
+            />
+          ) : (
+            <img
+              alt={decorative ? "" : accessibleName}
+              aria-hidden={decorative || undefined}
+              className={cn("bubi-mascot-art h-14 w-auto", className)}
+              data-bubi-artwork={currentEmotion}
+              data-fallback-label="Bubi tenang"
+              data-fallback-src={artworks.idle}
+              data-renderer="image-fallback"
+              onError={(event) => {
+                const image = event.currentTarget;
+                if (image.dataset.fallback === "true" || image.getAttribute("src") === artworks.idle) return;
+                image.dataset.fallback = "true";
+                image.alt = image.dataset.fallbackLabel ?? "";
+                image.src = artworks.idle;
+              }}
+              src={artworks[currentEmotion]}
+            />
+          )}
+        </span>
       </span>
     </span>
   );

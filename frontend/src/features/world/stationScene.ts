@@ -15,6 +15,10 @@ export type StationScene = {
   group: THREE.Group;
   eye: THREE.Vector3;
   aim: THREE.Vector3;
+  /** game corner only: slide the monitor carousel, show a status line, and where its screen is */
+  swipe?: (direction: number) => void;
+  status?: (text: string) => void;
+  screen?: { centre: THREE.Vector3; facing: THREE.Vector3 };
   update: (seconds: number) => void;
   pick: (ray: THREE.Raycaster) => string | null;
   dispose: () => void;
@@ -25,6 +29,17 @@ export const GAME_TILES = [
   { key: "mcq", label: "Pilihan ganda" }, { key: "tf", label: "Benar / salah" }, { key: "fill", label: "Isi yang hilang" },
   { key: "order", label: "Urutkan" }, { key: "match", label: "Pasangkan" }, { key: "guess_page", label: "Tebak halaman" }, { key: "teach", label: "Ajari Bubi" },
 ] as const;
+
+const GAME_NOTES: Record<string, string> = {
+  mcq: "Pilih satu jawaban yang benar.",
+  tf: "Benar atau salah? Putuskan cepat.",
+  fill: "Lengkapi kata yang hilang.",
+  order: "Susun langkah sesuai urutan.",
+  match: "Pasangkan istilah dengan artinya.",
+  guess_page: "Tebak halaman sumbernya.",
+  teach: "Jelaskan materi ke Bubi.",
+};
+const GAME_COLORS = ["#f4795b", "#a78bfa", "#f2a63b", "#14a098", "#4a90d9", "#e07fb0", "#7ab55c"];
 
 export const shorten = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
@@ -81,6 +96,7 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
   group.lookAt(0, 0, station.z < 0 ? station.z + 6 : 0);
   const updates: ((t: number) => void)[] = [];
   const pickable: { object: THREE.Object3D; id: string }[] = [];
+  const scenePlus: Partial<Pick<StationScene, "swipe" | "status" | "screen">> & { current?: () => string } = {};
   let chosen = "";
   let eye = new THREE.Vector3(0, 1.7, 3.2);
   let aim = new THREE.Vector3(0, 1.15, 0);
@@ -196,21 +212,105 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
       });
     });
   } else {
-    eye = new THREE.Vector3(0, 1.75, 3.4);
-    const screen = card("Pilih permainan", 0.78, 0.55, "#0e343f", "#7ff5d8", 44);
-    screen.position.set(0, 1.2, 0.41);
+    // the arcade monitor is a carousel: one game fills the screen, its neighbours float beside it
+    eye = new THREE.Vector3(0, 1.45, 2.3);
+    aim = new THREE.Vector3(0, 1.22, 0);
+    heading.position.set(0, 2.2, 0.4);
+    const material = content.sources[0] ? shorten(content.sources[0].title.replace(/^(Wikipedia|Jurnal PLOS) - /, ""), 24) : "materi workspace";
+    let current = 0;
+    let slid = -10;
+    let direction = 1;
+    let line = "";
+    const drawScreen = (context: CanvasRenderingContext2D) => {
+      const { width, height } = context.canvas;
+      const game = GAME_TILES[current]!;
+      const glow = context.createLinearGradient(0, 0, 0, height);
+      glow.addColorStop(0, "#0f3f4b");
+      glow.addColorStop(1, "#06222b");
+      context.fillStyle = glow;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = GAME_COLORS[current]!;
+      context.fillRect(0, 0, width, 14);
+      context.textBaseline = "top";
+      context.fillStyle = "#7ff5d8";
+      context.font = "600 22px system-ui, sans-serif";
+      context.fillText(`GAME ${current + 1} / ${GAME_TILES.length}`, 22, 30);
+      context.fillStyle = "#ffffff";
+      context.font = "800 46px system-ui, sans-serif";
+      context.fillText(game.label, 22, 62);
+      context.font = "500 24px system-ui, sans-serif";
+      context.fillStyle = "#cdeee6";
+      context.fillText(GAME_NOTES[game.key] ?? "", 22, 122);
+      context.fillText(`Soal dari: ${material}`, 22, 154);
+      context.font = "800 24px system-ui, sans-serif";
+      const call = line || "▶  Klik untuk main";
+      context.fillStyle = GAME_COLORS[current]!;
+      context.fillRect(22, height - 64, Math.min(width - 44, context.measureText(call).width + 28), 44);
+      context.fillStyle = "#ffffff";
+      context.fillText(call, 36, height - 54);
+      context.fillStyle = "rgba(255,255,255,0.08)";
+      for (let y = 0; y < height; y += 4) context.fillRect(0, y, width, 1);
+    };
+    const screenMap = texture(420, 300, drawScreen);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.56), new THREE.MeshBasicMaterial({ map: screenMap, toneMapped: false }));
+    screen.position.set(0, 1.2, 0.405);
     group.add(screen);
-    GAME_TILES.forEach((game, index) => {
-      const tile = card(game.label, 0.62, 0.36, ["#f4795b", "#a78bfa", "#f2a63b", "#14a098", "#4a90d9", "#e07fb0", "#7ab55c"][index]!, "#ffffff", 28);
-      group.add(tile);
-      pickable.push({ object: tile, id: `game:${game.key}` });
-      updates.push((t) => {
-        const open = ease((t - index * 0.09) / 0.7);
-        const angle = Math.PI * (index / (GAME_TILES.length - 1));
-        tile.position.set(Math.cos(angle) * 1.15 * open, 1.2 + Math.sin(angle) * 0.9 * open + Math.sin(t * 1.8 + index) * 0.03, 0.95);
-        tile.scale.setScalar(Math.max(0.01, open));
+    const redraw = () => { const context = (screenMap.image as HTMLCanvasElement).getContext("2d"); if (context) drawScreen(context); screenMap.needsUpdate = true; };
+    pickable.push({ object: screen, id: "game:play" });
+    const sides = [-1, 1].map((side) => {
+      const panel = card("", 0.5, 0.34, "#ffffff", "#ffffff", 26);
+      panel.position.set(side * 0.82, 1.25, 0.55);
+      panel.rotation.y = -side * 0.45;
+      group.add(panel);
+      pickable.push({ object: panel, id: side < 0 ? "game:prev" : "game:next" });
+      const arrow = card(side < 0 ? "‹" : "›", 0.16, 0.22, "#163c49", "#ffffff", 64);
+      arrow.position.set(side * 1.13, 1.25, 0.62);
+      arrow.rotation.y = -side * 0.45;
+      group.add(arrow);
+      pickable.push({ object: arrow, id: side < 0 ? "game:prev" : "game:next" });
+      return { panel, side, arrow };
+    });
+    const paintSides = () => sides.forEach(({ panel, side }) => {
+      const index = (current + side + GAME_TILES.length) % GAME_TILES.length;
+      const surface = panel.material as THREE.MeshBasicMaterial;
+      surface.map?.dispose();
+      surface.map = texture(180, 122, (context) => {
+        context.fillStyle = GAME_COLORS[index]!;
+        context.fillRect(0, 0, 180, 122);
+        context.fillStyle = "#ffffff";
+        context.font = "700 26px system-ui, sans-serif";
+        context.textBaseline = "top";
+        writeLines(context, GAME_TILES[index]!.label, 12, 14, 156, 30, 3);
+      });
+      surface.needsUpdate = true;
+    });
+    paintSides();
+    const slide = (step: number) => {
+      current = (current + step + GAME_TILES.length) % GAME_TILES.length;
+      direction = step;
+      slid = clock;
+      line = "";
+      redraw();
+      paintSides();
+    };
+    let clock = 0;
+    updates.push((t) => {
+      clock = t;
+      // the new game slides in from the side it came from, the neighbours bob gently
+      const arrive = ease((t - slid) / 0.35);
+      screen.position.x = direction * 0.12 * (1 - arrive);
+      (screen.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.6 * arrive;
+      (screen.material as THREE.MeshBasicMaterial).transparent = arrive < 1;
+      sides.forEach(({ panel, side, arrow }, index) => {
+        panel.position.y = 1.25 + Math.sin(t * 1.7 + index * 1.4) * 0.03;
+        arrow.position.x = side * (1.13 + Math.max(0, Math.sin(t * 3)) * 0.03);
       });
     });
+    scenePlus.swipe = slide;
+    scenePlus.status = (text) => { if (text !== line) { line = text; redraw(); } };
+    scenePlus.current = () => GAME_TILES[current]!.key;
+    group.updateMatrixWorld(true);
+    scenePlus.screen = { centre: screen.getWorldPosition(new THREE.Vector3()), facing: new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld) };
   }
 
   group.updateMatrixWorld(true);
@@ -219,10 +319,12 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
     eye: group.localToWorld(eye),
     aim: group.localToWorld(aim),
     update: (seconds) => updates.forEach((step) => step(seconds)),
+    ...scenePlus,
     pick: (ray) => {
       const hit = ray.intersectObjects(pickable.map((item) => item.object), false)[0];
       const found = hit && pickable.find((item) => item.object === hit.object);
       if (!found) return null;
+      if (found.id === "game:play") return `game:play:${scenePlus.current?.() ?? "mcq"}`;
       chosen = chosen === found.id ? "" : found.id;
       return found.id;
     },

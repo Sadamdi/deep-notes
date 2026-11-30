@@ -6,9 +6,10 @@ import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { buildStationScene, type RoomContent, type StationScene } from "./stationScene";
 import { OBSTACLES, pushOut } from "./worldLayout";
+import { backdrop, bubbles, decorate, pipeline, plant, prefersCalm, rounded, tune, wallPaint, woodFloor } from "./look";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
-export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void };
+export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void; surface: () => void; swipe: (direction: number) => void };
 
 type Props = {
   friends: readonly string[];
@@ -19,6 +20,8 @@ type Props = {
   onFail: () => void;
   content: RoomContent;
   onPick: (sourceId: string) => void;
+  /** a line for the game monitor while a game is being prepared */
+  screenStatus?: string;
   handle: { current: WorldHandle | null };
 };
 
@@ -32,7 +35,7 @@ function material(color: number, roughness = 0.6) {
 }
 
 /** Collapses the opaque, unmoving meshes of a group into one mesh per material. */
-function bake(source: THREE.Object3D, into: THREE.Scene) {
+function bake(source: THREE.Object3D, into: THREE.Object3D) {
   source.updateMatrixWorld(true);
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const rest: THREE.Mesh[] = [];
@@ -95,6 +98,7 @@ function person(shirt: number) {
 function furniture(station: Station) {
   const group = new THREE.Group();
   const wood = 0xc8975f;
+  const box = (w: number, h: number, d: number, color: number, x: number, y: number, z: number) => rounded(w, h, d, color, x, y, z, Math.min(0.05, Math.min(w, h, d) * 0.3));
   if (station.key === "learn") {
     group.add(box(1.8, 1.8, 0.4, wood, 0, 0.9, 0));
     for (let row = 0; row < 3; row += 1) for (let i = 0; i < 7; i += 1) group.add(box(0.16, 0.38, 0.1, [station.color, 0x25b8a8, 0xf2a63b, 0xd96c5f][(row + i) % 4]!, -0.66 + i * 0.22, 0.38 + row * 0.55, 0.22));
@@ -107,20 +111,24 @@ function furniture(station: Station) {
     group.add(box(1.7, 0.12, 0.9, wood, 0, 0.78, 0), box(0.5, 0.35, 0.05, station.color, 0, 1.05, -0.15));
     for (const x of [-0.75, 0.75]) for (const z of [-0.35, 0.35]) group.add(box(0.1, 0.76, 0.1, wood, x, 0.38, z));
   }
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40), new THREE.MeshStandardMaterial({ color: station.color, transparent: true, opacity: 0.22 }));
+  const tint = new THREE.Color(station.color).lerp(new THREE.Color(0xf6ead8), 0.72).getHex();
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 48), material(tint, 0.95));
   rug.rotation.x = -Math.PI / 2;
   rug.position.y = 0.012;
-  group.add(rug);
+  const border = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.28, 48), material(new THREE.Color(station.color).lerp(new THREE.Color(0xffffff), 0.3).getHex(), 0.95));
+  border.rotation.x = -Math.PI / 2;
+  border.position.y = 0.014;
+  group.add(rug, border);
   group.position.set(station.x, 0, station.z);
   group.lookAt(0, 0, station.z < 0 ? station.z + 6 : 0);
   return group;
 }
 
-export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick }: Props) {
+export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick, screenStatus = "" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const live = useRef({ follow, onNear, onOpen, onEntered, content, onPick });
-  live.current = { follow, onNear, onOpen, onEntered, content, onPick };
+  const live = useRef({ follow, onNear, onOpen, onEntered, content, onPick, screenStatus });
+  live.current = { follow, onNear, onOpen, onEntered, content, onPick, screenStatus };
 
   useEffect(() => {
     const element = host.current;
@@ -134,14 +142,17 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    tune(renderer);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:manipulation";
     element.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xdff3ee);
+    scene.background = backdrop();
+    scene.fog = new THREE.Fog(0xdff3ee, 16, 30);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
-    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9c805c, 1.4));
-    const sun = new THREE.DirectionalLight(0xffe9c8, 2.3);
+    // a warm key from the windows and a cooler, weaker sky fill, so shapes keep their shading
+    scene.add(new THREE.HemisphereLight(0xdcefff, 0x8a6a48, 1.05));
+    const sun = new THREE.DirectionalLight(0xffe2b8, 2.9);
     sun.position.set(5, 10, 6);
     sun.castShadow = true;
     // a small screen gets a lighter shadow map
@@ -149,31 +160,64 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 4, far: 24 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 3;
     scene.add(sun);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const still = new THREE.Group();
-    const floor = box(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2, 0xe8c99b, 0, -0.1, 0);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2), woodFloor(ROOM.halfWidth * 2, ROOM.halfDepth * 2));
+    floor.position.y = -0.1;
     scene.add(floor);
-    for (let i = -ROOM.halfWidth + 1; i < ROOM.halfWidth; i += 1) still.add(box(0.02, 0.005, ROOM.halfDepth * 2, 0xd3ae7d, i, 0.004, 0));
-    still.add(box(ROOM.halfWidth * 2, 2.4, 0.2, 0xbfe6dc, 0, 1.2, -ROOM.halfDepth - 0.1));
-    for (const side of [-1, 1]) still.add(box(0.2, 0.9, ROOM.halfDepth * 2, 0xbfe6dc, side * (ROOM.halfWidth + 0.1), 0.45, 0));
-    for (const [x, z] of [[-7.2, 5], [7.2, 5], [-7.2, -1], [7.2, -1]] as const) {
-      const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), material(0x4f9d69));
-      leaves.position.set(x, 1, z);
-      still.add(box(0.45, 0.5, 0.45, 0xb5654a, x, 0.25, z), leaves);
+    const paint = wallPaint();
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 2.4, 0.2), paint);
+    backWall.position.set(0, 1.2, -ROOM.halfDepth - 0.1);
+    scene.add(backWall);
+    for (const side of [-1, 1]) {
+      const low = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, ROOM.halfDepth * 2), paint);
+      low.position.set(side * (ROOM.halfWidth + 0.1), 0.45, 0);
+      scene.add(low);
+      still.add(rounded(0.26, 0.08, ROOM.halfDepth * 2, 0xf7f3ea, side * (ROOM.halfWidth + 0.1), 0.94, 0, 0.03));
     }
-    STATIONS.forEach((station) => still.add(furniture(station)));
+    // wainscot and skirting on the back wall
+    still.add(box(ROOM.halfWidth * 2, 0.8, 0.04, 0x9fd3c6, 0, 0.4, -ROOM.halfDepth + 0.02), box(ROOM.halfWidth * 2, 0.06, 0.06, 0xf7f3ea, 0, 0.82, -ROOM.halfDepth + 0.03), box(ROOM.halfWidth * 2, 0.12, 0.05, 0xf7f3ea, 0, 0.06, -ROOM.halfDepth + 0.04));
+    [[-7.2, 5], [7.2, 5], [-7.2, -1], [7.2, -1]].forEach(([x, z], index) => still.add(plant(x!, z!, index + 1)));
     bake(still, scene);
+    const decor = decorate(scene, -ROOM.halfDepth + 0.05, ROOM.halfWidth);
+    // each corner keeps its own materials, so it can fade when it stands between the camera and you
+    const corners = STATIONS.map((station) => {
+      const group = new THREE.Group();
+      bake(furniture(station), group);
+      const surfaces: THREE.MeshStandardMaterial[] = [];
+      group.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const own = (object.material as THREE.MeshStandardMaterial).clone();
+        object.material = own;
+        surfaces.push(own);
+      });
+      scene.add(group);
+      return { station, surfaces, fade: 1 };
+    });
+    const air = bubbles(70, ROOM.halfWidth - 0.6, ROOM.halfDepth - 0.6);
+    scene.add(air.points);
+    const calm = prefersCalm();
+    const look = pipeline(renderer, scene, camera);
     // the two rooms you can walk into get a doorway
     const doors = new Map<string, THREE.Group>();
+    const fadeOut = document.createElement("div");
+    fadeOut.className = "world-fade";
+    overlay.appendChild(fadeOut);
     for (const station of STATIONS.filter((item) => item.key === "game" || item.key === "companion")) {
       const door = new THREE.Group();
       const leaf = new THREE.Group();
       leaf.position.set(-0.55, 0, 0);
       leaf.add(box(1.1, 2.1, 0.08, station.color, 0.55, 1.05, 0), box(0.08, 0.08, 0.1, 0xf6e3b4, 0.95, 1.05, 0.07));
-      door.add(box(0.14, 2.3, 0.2, 0x8a6239, -0.64, 1.15, 0), box(0.14, 2.3, 0.2, 0x8a6239, 0.64, 1.15, 0), box(1.42, 0.14, 0.2, 0x8a6239, 0, 2.28, 0), box(1.1, 2.1, 0.02, 0x132f38, 0, 1.05, -0.07), leaf);
+      const inside = new THREE.MeshStandardMaterial({ color: 0x132f38, emissive: 0xfff0c8, emissiveIntensity: 0 });
+      const opening = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.02), inside);
+      opening.position.set(0, 1.05, -0.07);
+      const spill = new THREE.PointLight(0xffe2a8, 0, 5, 1.6);
+      spill.position.set(0, 1.3, 0.5);
+      door.add(box(0.14, 2.3, 0.2, 0x8a6239, -0.64, 1.15, 0), box(0.14, 2.3, 0.2, 0x8a6239, 0.64, 1.15, 0), box(1.42, 0.14, 0.2, 0x8a6239, 0, 2.28, 0), opening, spill, leaf);
+      door.userData.glow = inside;
+      door.userData.spill = spill;
       door.position.set(station.x + (station.x > 0 ? -1.55 : 1.55), 0, station.z - 0.35);
       door.userData.leaf = leaf;
       scene.add(door);
@@ -185,26 +229,27 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       object.castShadow = object !== floor;
       object.receiveShadow = true;
     });
-    const tags: { element: HTMLElement; anchor: () => THREE.Vector3 }[] = [];
-    const tag = (text: string, className: string, anchor: () => THREE.Vector3) => {
+    const tags: { element: HTMLElement; anchor: () => THREE.Vector3; rank: number; station?: Station }[] = [];
+    const tag = (text: string, className: string, anchor: () => THREE.Vector3, rank = 3, station?: Station) => {
       const node = document.createElement("span");
       node.className = `world-tag ${className}`;
       node.textContent = text;
       overlay.appendChild(node);
-      tags.push({ element: node, anchor });
+      tags.push({ element: node, anchor, rank, station });
       return node;
     };
     STATIONS.forEach((station) => {
-      const node = tag(station.label, "world-tag--go", () => new THREE.Vector3(station.x, 2.35, station.z));
+      const node = tag(station.label, "world-tag--go", () => new THREE.Vector3(station.x, 2.35, station.z), 3, station);
       node.addEventListener("click", () => live.current.onOpen(station));
     });
 
     const me = person(0x25b8a8);
     me.root.position.set(0, 0, 1);
     scene.add(me.root);
-    tag("Kamu", "world-tag--me", () => me.root.position.clone().setY(1.95));
+    tag("Kamu", "world-tag--me", () => me.root.position.clone().setY(1.95), 0);
 
     const shirts = [0x8f6fd8, 0xf2a63b, 0xd96c5f, 0x4a90d9, 0x7ab55c];
+    const DOING: Record<string, string> = { learn: "baca materi", companion: "tanya Bubi", class: "lihat papan", game: "main game", discussion: "diskusi", notes: "nulis catatan", team: "cek progres" };
     const others = friends.slice(0, 5).map((name, index) => {
       const friend = person(shirts[index % shirts.length]!);
       const station = STATIONS[(index * 2 + 4) % STATIONS.length]!;
@@ -212,8 +257,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       friend.root.position.set(spot.x + 0.7, 0, spot.z);
       friend.root.lookAt(station.x, 0, station.z);
       scene.add(friend.root);
-      tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95));
-      return friend;
+      const label = tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95), 2);
+      // each member strolls to a corner, stays a while, then moves on (seeded per member, so it looks natural)
+      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3 });
     });
 
     const rig = buildBubi();
@@ -223,7 +269,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     bubi.add(rig.root);
     bubi.position.set(1.6, 0, 0);
     scene.add(bubi);
-    const bubble = tag("Hai! Ajak aku keliling.", "world-tag--bubi", () => bubi.position.clone().setY(1.9));
+    const bubble = tag("Hai! Ajak aku keliling.", "world-tag--bubi", () => bubi.position.clone().setY(1.9), 1);
 
     let jump = 0;
     let airborne = 0;
@@ -235,7 +281,10 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     let entry: { station: Station; door: THREE.Group; at: number | null } | null = null;
     let closeUp: Station | null = null;
     let show: { scene: StationScene; at: number } | null = null;
+    // clicking the game monitor flies the camera into it
+    let dive: { at: number } | null = null;
     const clearShow = () => {
+      dive = null;
       show?.scene.dispose();
       show = null;
       me.root.visible = true;
@@ -257,6 +306,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         bubi.visible = false;
         others.forEach((friend) => { friend.root.visible = false; });
         overlay.classList.add("world-labels--hidden");
+        doors.forEach((door) => { door.userData.leaf.rotation.y = 0; });
         if (!doors.has(station.key)) target = { ...standingPoint(station) }; },
       enter: (station) => {
         const door = doors.get(station.key);
@@ -264,6 +314,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         entry = { station, door, at: null };
         target = { x: door.position.x, z: door.position.z + 0.8 };
       },
+      surface: () => { dive = null; },
+      swipe: (direction) => { show?.scene.swipe?.(direction); },
       leave: () => {
         clearShow();
         closeUp = null;
@@ -271,7 +323,10 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         me.root.scale.setScalar(1);
         bubi.scale.setScalar(1);
         me.root.position.set(entry.door.position.x, 0, entry.door.position.z + 1.2);
+        fadeOut.style.opacity = "0";
         entry.door.userData.leaf.rotation.y = 0;
+        (entry.door.userData.glow as THREE.MeshStandardMaterial).emissiveIntensity = 0;
+        (entry.door.userData.spill as THREE.PointLight).intensity = 0;
         entry = null;
       },
     };
@@ -290,7 +345,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
 
     const velocity = new THREE.Vector2();
     let yaw = 0;
-    let drag: { x: number; moved: number } | null = null;
+    let drag: { x: number; moved: number; start: number; yaw: number } | null = null;
     const chat = ["Seru ya jalan-jalan sambil belajar!", "Mau main? Ayo ke Arena game.", "Bingung? Masuk Pojok tanya Bubi.", "Tekan spasi, kita lompat bareng!", "Sudah catat poin pentingnya?"];
     let said = 0;
     const ray = new THREE.Raycaster();
@@ -299,6 +354,12 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       ray.setFromCamera(new THREE.Vector2(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1), camera);
       if (show) {
         const picked = show.scene.pick(ray);
+        if (picked === "game:prev" || picked === "game:next") { show.scene.swipe?.(picked === "game:prev" ? -1 : 1); return; }
+        if (picked?.startsWith("game:play:")) {
+          dive = { at: performance.now() / 1000 };
+          live.current.onPick(`game:${picked.slice(10)}`);
+          return;
+        }
         if (picked) live.current.onPick(picked);
         return;
       }
@@ -312,7 +373,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const hit = ray.intersectObject(floor)[0];
       if (hit) target = clampToRoom(hit.point.x, hit.point.z);
     };
-    const press = (event: PointerEvent) => { drag = { x: event.clientX, moved: 0 }; };
+    const press = (event: PointerEvent) => { drag = { x: event.clientX, moved: 0, start: event.clientX, yaw }; };
     const turn = (event: PointerEvent) => {
       if (!drag) return;
       const shift = event.clientX - drag.x;
@@ -321,7 +382,11 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       yaw -= shift * 0.006;
     };
     // a press that barely moved is a tap on the floor or on Bubi; otherwise it turned the camera
-    const release = (event: PointerEvent) => { if (drag && drag.moved < 8) click(event); drag = null; };
+    const release = (event: PointerEvent) => {
+      if (drag && drag.moved < 8) click(event);
+      else if (drag && show?.scene.swipe && Math.abs(event.clientX - drag.start) > 50) { show.scene.swipe(event.clientX < drag.start ? 1 : -1); yaw = drag.yaw; }
+      drag = null;
+    };
     renderer.domElement.addEventListener("pointerdown", press);
     window.addEventListener("pointermove", turn);
     renderer.domElement.addEventListener("pointerup", release);
@@ -335,6 +400,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const { clientWidth: width, clientHeight: height } = element;
       if (!width || !height) return;
       renderer.setSize(width, height, false);
+      look.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
@@ -392,6 +458,10 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         if (entry.at !== null) {
           const progress = Math.min(1, (time - entry.at) / 1.4);
           entry.door.userData.leaf.rotation.y = -Math.min(1, progress * 2.2) * 1.7;
+          // light pours out of the room as the door opens
+          const open = Math.min(1, progress * 2.2);
+          (entry.door.userData.glow as THREE.MeshStandardMaterial).emissiveIntensity = open * 2.4;
+          (entry.door.userData.spill as THREE.PointLight).intensity = open * 6;
           const walk = Math.max(0, progress - 0.3) / 0.7;
           position.z = doorway.z + 0.8 - walk;
           me.root.scale.setScalar(1 - walk * 0.55);
@@ -399,7 +469,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           bubi.scale.setScalar(1 - walk * 0.55);
           turnTo(me.root, 0, -1, delta);
           bubble.textContent = "Ayo masuk!";
-          if (progress >= 1) { const station = entry.station; entry.at = Number.POSITIVE_INFINITY; live.current.onEntered(station); }
+          fadeOut.style.opacity = String(Math.max(0, (progress - 0.55) / 0.45));
+          if (progress >= 1) { const station = entry.station; entry.at = Number.POSITIVE_INFINITY; live.current.onEntered(station); window.setTimeout(() => { fadeOut.style.opacity = "0"; }, 650); }
         }
         dx = entry.at === null ? dx : 0;
         dz = entry.at === null ? dz : 0;
@@ -433,12 +504,42 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       }
       position.y = airborne > 0 ? airborne : moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
       others.forEach((friend, index) => {
-        // friends breathe, wave now and then, and turn their heads towards you when you come close
-        friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6;
-        friend.root.position.y = Math.max(0, Math.sin(time * 2 + index)) * 0.025;
-        const dx = position.x - friend.root.position.x;
-        const dz = position.z - friend.root.position.z;
-        if (Math.hypot(dx, dz) < 2.6) turnTo(friend.root, dx, dz, delta * 0.4);
+        if (!friend.root.visible) return;
+        const at = friend.root.position;
+        if (!friend.goal && time > friend.until && !show) {
+          friend.seed = (friend.seed * 16807) % 2147483647;
+          friend.station = STATIONS[friend.seed % STATIONS.length]!;
+          const spot = standingPoint(friend.station);
+          friend.goal = { x: spot.x + (index % 2 ? 0.6 : -0.6), z: spot.z + 0.3 };
+          friend.label.textContent = friend.name;
+        }
+        let walking = false;
+        if (friend.goal) {
+          const gx = friend.goal.x - at.x;
+          const gz = friend.goal.z - at.z;
+          const left = Math.hypot(gx, gz);
+          if (left < 0.15) {
+            friend.goal = null;
+            friend.until = time + 5 + (friend.seed % 5);
+            friend.label.textContent = `${friend.name} · ${DOING[friend.station.key] ?? "belajar"}`;
+            turnTo(friend.root, friend.station.x - at.x, friend.station.z - at.z, 1);
+          } else {
+            walking = true;
+            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, { x: position.x, z: position.z, r: 0.6 }, { x: bubi.position.x, z: bubi.position.z, r: 0.6 }]);
+            at.x = next.x;
+            at.z = next.z;
+            turnTo(friend.root, gx, gz, delta);
+          }
+        }
+        step(friend, walking, time + index);
+        if (!walking) {
+          // members breathe, wave now and then, and turn their heads towards you when you come close
+          friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6;
+          const dx = position.x - at.x;
+          const dz = position.z - at.z;
+          if (Math.hypot(dx, dz) < 2.2) turnTo(friend.root, dx, dz, delta * 0.4);
+        } else friend.arms[1]!.rotation.z = 0;
+        at.y = walking ? Math.abs(Math.sin((time + index) * 11)) * 0.05 : Math.max(0, Math.sin(time * 2 + index)) * 0.025;
       });
 
       const found = nearestStation(position.x, position.z);
@@ -501,11 +602,23 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const narrow = camera.aspect < 1 ? 1.35 : 1;
       if (show) {
         show.scene.update(time - show.at);
+        show.scene.status?.(live.current.screenStatus);
         eye.copy(show.scene.eye);
         aim.copy(show.scene.aim);
         // dragging orbits the corner, the wheel moves closer or further
         const offset = eye.clone().sub(aim).multiplyScalar(zoom * (camera.aspect < 1 ? (closeUp?.key === "game" ? 2.25 : 1.75) : 1)).applyAxisAngle(camera.up, THREE.MathUtils.clamp(yaw, -1.2, 1.2));
         eye.copy(aim).add(offset);
+        if (dive && show.scene.screen) {
+          // fly into the monitor until its picture fills the view
+          const into = 1 - Math.pow(1 - Math.min(1, (time - dive.at) / 0.9), 3);
+          const { centre, facing } = show.scene.screen;
+          eye.lerp(centre.clone().addScaledVector(facing, camera.aspect < 1 ? 0.95 : 0.62), into);
+          aim.lerp(centre, into);
+        }
+      } else if (entry && entry.at !== null) {
+        const doorway = entry.door.position;
+        eye.set(doorway.x * 0.85, 2.4, doorway.z + 4.2);
+        aim.set(doorway.x, 1.2, doorway.z);
       } else if (closeUp) {
         // fly in front of the corner; it sits left of centre so the panel has room on the right
         const side = camera.aspect > 1 ? 1.1 : 0;
@@ -515,24 +628,58 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         eye.set(focus.x + Math.sin(yaw) * 7 * narrow * zoom, 4.4 * narrow * zoom, focus.z + Math.cos(yaw) * 7 * narrow * zoom);
         aim.set(focus.x - Math.sin(yaw) * 0.8, 0.9, focus.z - Math.cos(yaw) * 0.8);
       }
+      // long moves arc upwards like a crane shot, so the camera never skims through the floor or furniture
+      if (!dive) eye.y += Math.min(2.6, camera.position.distanceTo(eye) * 0.38);
       const glide = 1 - Math.exp(-delta * 4.5);
       camera.position.lerp(eye, glide);
       gazeAt.lerp(aim, glide);
       camera.lookAt(gazeAt);
-      renderer.render(scene, camera);
+      decor.update(time);
+      if (!calm) air.update(delta, time);
+      // a corner standing between the camera and you turns see-through
+      const toMe = position.clone().setY(1).sub(camera.position);
+      const reach = toMe.length();
+      toMe.normalize();
+      for (const corner of corners) {
+        const centre = new THREE.Vector3(corner.station.x, 1, corner.station.z).sub(camera.position);
+        const along = centre.dot(toMe);
+        const off = centre.clone().sub(toMe.clone().multiplyScalar(along)).length();
+        const blocks = !show && along > 0.5 && along < reach - 0.6 && off < 1.35;
+        corner.fade = THREE.MathUtils.damp(corner.fade, blocks ? 0.18 : 1, 8, delta);
+        const solid = corner.fade > 0.98;
+        for (const surface of corner.surfaces) {
+          if (surface.transparent === solid) { surface.transparent = !solid; surface.depthWrite = solid; surface.needsUpdate = true; }
+          surface.opacity = solid ? 1 : corner.fade;
+        }
+      }
+      look.render();
 
       const width = element.clientWidth;
       const height = element.clientHeight;
-      for (const item of tags) {
+      const placed: { left: number; top: number; right: number; bottom: number }[] = [];
+      const ordered = tags.map((item) => ({ item, rank: item.station && item.station === near ? 0.5 : item.rank })).sort((a, b) => a.rank - b.rank);
+      for (const { item } of ordered) {
         const point = item.anchor().project(camera);
-        item.element.style.transform = `translate(-50%, -100%) translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px)`;
-        item.element.style.visibility = point.z < 1 ? "visible" : "hidden";
+        const x = ((point.x + 1) / 2) * width;
+        const y = ((1 - point.y) / 2) * height;
+        item.element.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
+        const w = item.element.offsetWidth;
+        const h = item.element.offsetHeight;
+        const rect = { left: x - w / 2 - 4, right: x + w / 2 + 4, top: y - h - 3, bottom: y + 3 };
+        const clash = placed.some((other) => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top);
+        const far = item.station ? Math.hypot(item.station.x - position.x, item.station.z - position.z) > 5.5 : false;
+        item.element.classList.toggle("world-tag--far", far);
+        const shown = point.z < 1 && !clash;
+        item.element.classList.toggle("world-tag--hidden", !shown);
+        if (shown) placed.push(rect);
       }
     });
 
     return () => {
       renderer.setAnimationLoop(null);
       show?.scene.dispose();
+      look.dispose();
+      air.dispose();
       handle.current = null;
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);

@@ -148,7 +148,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     // desks, with you sitting at the front one
     const desks = new THREE.Group();
     scene.add(desks);
-    for (const [x, z] of [[-0.2, 1.5], [-2.6, 1.7], [2.6, 1.7], [-1.6, 3.2], [1.6, 3.2]] as const) {
+    for (const [x, z] of [[-1.55, 1.6], [1.0, 1.75], [3.0, 1.75], [-0.3, 3.35], [2.2, 3.35]] as const) {
       desks.add(rounded(1.3, 0.09, 0.7, 0xc8975f, x, 0.82, z, 0.035));
       for (const dx of [-0.55, 0.55]) desks.add(rounded(0.09, 0.8, 0.09, 0x8a6239, x + dx, 0.4, z, 0.03));
       desks.add(rounded(0.5, 0.04, 0.34, 0xfffdf2, x - 0.2, 0.89, z, 0.015));
@@ -460,7 +460,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
       eye.lerp(new THREE.Vector3(1.7 + Math.sin(yaw) * 2.2, 2.55, 4.9 - Math.abs(Math.sin(yaw)) * 0.8), cozy);
       camera.position.lerpVectors(new THREE.Vector3(5, 3.6, 6), eye, enter);
       // with a lesson on, the view slides right so the idea tower is in frame
-      reach = THREE.MathUtils.damp(reach, blocks.length && camera.aspect >= 1 && !friendly ? 0.75 : 0, 2.5, delta);
+      reach = THREE.MathUtils.damp(reach, camera.aspect >= 1 && !friendly ? 0.75 : 0, 2.5, delta);
       camera.position.x += reach;
       camera.lookAt(reach * (1 - cozy) - 0.1 * cozy, 1.75 - 0.45 * cozy, -1.6 + 1.75 * cozy);
       if (!calm) air.update(delta, time);

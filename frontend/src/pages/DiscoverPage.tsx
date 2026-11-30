@@ -1,28 +1,16 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, Compass, FileText, Plus, Search, Users } from "lucide-react";
-import type { PublicNotebook } from "@deep-notes/shared";
+import type { PublicNotebook, PublicNotebookPage } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { AppDialog } from "@/components/shared/AppDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/PageStates";
-import { ApiRequestError, api, jsonBody } from "@/lib/api";
+import { api } from "@/lib/api";
+import { accessLabel } from "@/features/notebooks/WorkspaceAccess";
 import { WorkspaceCover } from "@/features/notebooks/WorkspaceCover";
 
 function PublicNotebookCard({ notebook }: { notebook: PublicNotebook }) {
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const queryClient = useQueryClient();
-  const join = useMutation({
-    mutationFn: () => api<{ status: "pending" }>(`/public/notebooks/${notebook.id}/join-requests`, jsonBody("POST", { message })),
-    onSuccess: async () => {
-      setOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ["public-notebooks"] });
-    },
-  });
-
   return (
     <article className="discover-workspace-card flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border bg-card shadow-sm">
       <WorkspaceCover category={notebook.category} />
@@ -31,14 +19,8 @@ function PublicNotebookCard({ notebook }: { notebook: PublicNotebook }) {
         <p className="mt-1 text-sm font-semibold text-muted-foreground">{notebook.course || "Mata kuliah belum diisi"}</p>
         <p className="mt-3 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-muted-foreground">{notebook.description || "Ruang belajar bersama."}</p>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><Users aria-hidden="true" className="size-3.5" />{notebook.memberCount} anggota</span><span className="inline-flex items-center gap-1.5"><FileText aria-hidden="true" className="size-3.5" />{notebook.sourceCount} sumber</span></div>
-        {notebook.isMember ? <Button asChild className="mt-auto w-full"><Link to={`/workspaces/${notebook.id}`}>Buka workspace<ArrowRight aria-hidden="true" /></Link></Button> : join.isSuccess ? <Button className="mt-auto w-full" disabled variant="secondary">Permintaan terkirim</Button> : <AppDialog description="Pemilik workspace akan meninjau permintaanmu." onOpenChange={setOpen} open={open} title="Minta bergabung" trigger={<Button className="mt-auto w-full" disabled={join.isPending} onClick={() => setOpen(true)} variant="outline">{join.isPending ? "Mengirim…" : "Minta bergabung"}</Button>}>
-        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); join.mutate(); }}>
-          <label className="block space-y-2 text-sm font-semibold" htmlFor={`join-message-${notebook.id}`}>Pesan untuk pemilik <span className="font-normal text-muted-foreground">(opsional)</span></label>
-          <Textarea className="min-h-24" id={`join-message-${notebook.id}`} maxLength={300} onChange={(event) => setMessage(event.target.value)} value={message} />
-          {join.isError && <ErrorState message={join.error instanceof ApiRequestError ? join.error.message : "Permintaan belum berhasil dikirim."} />}
-          <Button className="w-full" disabled={join.isPending} type="submit">{join.isPending ? "Mengirim…" : "Kirim permintaan"}</Button>
-        </form>
-        </AppDialog>}
+        <p className="my-3 text-xs font-semibold text-navy">{accessLabel(notebook)}</p>
+        <Button asChild className="mt-auto w-full"><Link to={`/workspaces/${notebook.id}`}>Buka workspace<ArrowRight aria-hidden="true" /></Link></Button>
       </div>
     </article>
   );
@@ -51,12 +33,27 @@ export function DiscoverPage() {
   const [sortMode, setSortMode] = useState<"recommended" | "newest" | "title">("recommended");
   const searchRef = useRef<HTMLInputElement>(null);
   const deferredQuery = useDeferredValue(query.trim());
-  const notebooks = useQuery({
-    queryKey: ["public-notebooks", deferredQuery],
-    queryFn: () => api<PublicNotebook[]>(`/public/notebooks?q=${encodeURIComponent(deferredQuery)}`),
+  const notebooks = useInfiniteQuery({
+    queryKey: ["public-notebooks", deferredQuery, activeCategory],
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
+      const params = new URLSearchParams({ q: deferredQuery, page: "1" });
+      if (activeCategory !== "Semua topik") params.set("category", activeCategory);
+      if (pageParam) params.set("cursor", pageParam);
+      const data = await api<PublicNotebookPage | PublicNotebook[]>(`/public/notebooks?${params}`);
+      return Array.isArray(data) ? { items: data, nextCursor: null } : data;
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
-  const categories = [...new Set((notebooks.data ?? []).map((notebook) => notebook.category?.trim()).filter((category): category is string => Boolean(category)))].sort((a, b) => a.localeCompare(b, "id"));
-  const filteredNotebooks = (notebooks.data ?? [])
+  const items = notebooks.data?.pages.flatMap((page) => page.items) ?? [];
+  const [knownCategories, setKnownCategories] = useState<string[]>([]);
+  useEffect(() => {
+    if (!notebooks.data) return;
+    const found = notebooks.data.pages.flatMap((page) => page.items.map((item) => item.category ?? "").filter(Boolean));
+    setKnownCategories((known) => [...new Set([...known, ...found])].sort((a, b) => a.localeCompare(b, "id")));
+  }, [notebooks.data]);
+  const categories = knownCategories;
+  const filteredNotebooks = items
     .filter((notebook) => activeCategory === "Semua topik" || notebook.category === activeCategory)
     .sort((a, b) => {
       if (sortMode === "title") return a.title.localeCompare(b.title, "id");
@@ -91,6 +88,9 @@ export function DiscoverPage() {
       </section>
       <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><p>Belajar lebih ringan saat dibagikan.</p>{!notebooks.isError && <p>{notebooks.isPending ? "Mencari workspace…" : `${filteredNotebooks.length} workspace`}</p>}</div>
       {notebooks.isPending ? <LoadingState label="Mencari workspace…" /> : notebooks.isError ? <ErrorState message={notebooks.error.message} onRetry={() => void notebooks.refetch()} /> : filteredNotebooks.length === 0 ? <EmptyState description={activeCategory === "Semua topik" ? "Coba kata kunci lain atau buat workspace publik untuk dibagikan." : `Belum ada workspace di topik ${activeCategory}. Pilih topik lain atau buat workspace publik.`} title={activeCategory === "Semua topik" ? "Belum ada hasil" : "Belum ada topik ini"} /> : <section aria-label="Workspace publik" className="discover-results grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filteredNotebooks.map((notebook) => <PublicNotebookCard key={notebook.id} notebook={notebook} />)}</section>}
+      {notebooks.hasNextPage && <Button disabled={notebooks.isFetchingNextPage} onClick={() => void notebooks.fetchNextPage()} variant="outline">
+        {notebooks.isFetchingNextPage ? "Memuat…" : "Muat workspace lainnya"}
+      </Button>}
     </div>
   );
 }

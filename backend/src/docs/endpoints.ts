@@ -38,12 +38,19 @@ import {
   articleCommentSchema,
   notificationListSchema,
   classroomPresenceSchema,
+  worldPresenceSchema,
+  worldPresenceUpdateSchema,
+  editRequestStateSchema,
+  publicNotebookPageSchema,
+  publicNotebookSchema,
+  sourceTextSchema,
   articleDetailSchema,
   publicationListSchema,
   publishedArticleSchema,
   sourceVisualResponseSchema,
   sourceTranscriptSchema,
 } from "@deep-notes/shared";
+import { z } from "zod";
 import type { ZodType } from "zod";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
@@ -59,6 +66,7 @@ export interface Endpoint {
   /** minimum notebook role, when the route is scoped to a notebook */
   role?: "viewer" | "editor" | "owner";
   body?: ZodType;
+  query?: { name: string; required?: boolean; schema?: ZodType }[];
   /** multipart upload instead of JSON */
   upload?: boolean;
   response?: ZodType;
@@ -112,7 +120,9 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "delete", path: `${NB}/invites/:token`, tag: "Notebooks", feature: "F-02", summary: "Revoke an invite", role: "owner" },
   { method: "post", path: "/invites/:token/accept", tag: "Notebooks", feature: "F-02", summary: "Join a notebook with an invite token" },
 
-  { method: "get", path: "/public/notebooks", tag: "Public", feature: "F-11", summary: "Browse public notebooks (query q, category)" },
+  { method: "get", path: "/public/notebooks", tag: "Public", feature: "F-11", summary: "Browse public notebooks", query: [{ name: "q" }, { name: "category" }, { name: "page", schema: z.literal("1") }, { name: "cursor" }], response: z.union([z.array(publicNotebookSchema), publicNotebookPageSchema]) },
+  { method: "get", path: `${NB}/edit-request`, tag: "Public", summary: "Read your own edit request status", response: editRequestStateSchema },
+  { method: "post", path: `${NB}/edit-request`, tag: "Public", summary: "Request edit access to a public read-only notebook", body: joinRequestSchema, response: editRequestStateSchema },
   { method: "post", path: "/public/notebooks/:id/join-requests", tag: "Public", feature: "F-11", summary: "Ask to join a public notebook", body: joinRequestSchema },
   { method: "get", path: `${NB}/join-requests`, tag: "Public", feature: "F-11", summary: "Pending join requests", role: "owner" },
   { method: "post", path: `${NB}/join-requests/:userId/:decision`, tag: "Public", feature: "F-11", summary: "Approve or reject (decision = approve | reject)", role: "owner" },
@@ -129,6 +139,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "post", path: `${NB}/discussion`, tag: "Discussion", summary: "Send a notebook discussion message", role: "viewer", body: createDiscussionMessageSchema },
   { method: "get", path: `${NB}/sources/:sourceId`, tag: "Sources", feature: "F-03", summary: "One source", role: "viewer" },
   { method: "get", path: `${NB}/sources/:sourceId/pages/:page`, tag: "Sources", feature: "F-03", summary: "Text of one page, to preview a citation", role: "viewer" },
+  { method: "get", path: `${NB}/sources/:sourceId/text`, tag: "Sources", summary: "Read extracted text without page numbers", role: "viewer", response: sourceTextSchema },
   { method: "delete", path: `${NB}/sources/:sourceId`, tag: "Sources", feature: "F-03", summary: "Delete a source (uploader or owner)", role: "editor" },
 
   { method: "post", path: `${NB}/ask`, tag: "Questions", feature: "F-04", summary: "Ask a question; answer is grounded with citations or a fixed not-found text", role: "viewer", body: askQuestionSchema },
@@ -175,6 +186,9 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "get", path: `${NB}/classroom/presence`, tag: "Classroom", summary: "List attendees with an active 45-second lease", role: "viewer", response: classroomPresenceSchema },
   { method: "put", path: `${NB}/classroom/presence`, tag: "Classroom", summary: "Join or refresh classroom attendance (15-second heartbeat)", role: "viewer", response: classroomPresenceSchema },
   { method: "delete", path: `${NB}/classroom/presence`, tag: "Classroom", summary: "Leave the live classroom", role: "viewer" },
+  { method: "get", path: `${NB}/world/presence`, tag: "Classroom", summary: "Read live 3D poses of other members", role: "viewer", response: worldPresenceSchema },
+  { method: "put", path: `${NB}/world/presence`, tag: "Classroom", summary: "Update your pose and refresh the 15-second lease", role: "viewer", body: worldPresenceUpdateSchema, response: z.object({ present: z.literal(true) }) },
+  { method: "delete", path: `${NB}/world/presence`, tag: "Classroom", summary: "Leave the room", role: "viewer", query: [{ name: "tabId", required: true, schema: z.uuid() }], response: z.object({ present: z.literal(false) }) },
   { method: "get", path: "/publications", tag: "Publications", summary: "Search published public and member-visible workspace articles", response: publicationListSchema },
   { method: "post", path: "/publications", tag: "Publications", summary: "Publish a new snapshot of a writer draft", body: publishArticleSchema, response: publishedArticleSchema },
   { method: "get", path: "/publications/:articleId", tag: "Publications", summary: "Read a published article and its comments", response: articleDetailSchema },

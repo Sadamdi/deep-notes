@@ -23,6 +23,7 @@ export const updateNotebookSchema = z.object({
   description: z.string().trim().max(500).nullable().optional(),
   category: z.string().trim().max(60).nullable().optional(),
   visibility: visibilitySchema.optional(),
+  publicEdit: z.boolean().optional(),
 });
 export type UpdateNotebookInput = z.infer<typeof updateNotebookSchema>;
 
@@ -185,3 +186,15 @@ export const updatePublishedArticleSchema = publicationAudience(publicationInput
 export const publicationSearchSchema = z.object({ q: z.string().trim().max(100).optional(), cursor: z.string().max(100).optional(), limit: z.coerce.number().int().min(1).max(50).default(20) });
 export const articleCommentSchema = z.object({ body: z.string().trim().min(1).max(2000), parentId: z.uuid().optional() });
 export const classroomPresenceUpdateSchema = z.object({});
+
+export const worldPoseSchema = z.object({
+  x: z.number().min(-8).max(8),
+  z: z.number().min(-6).max(6),
+  yaw: z.number().min(-Math.PI).max(Math.PI),
+  moving: z.boolean(),
+  area: z.enum(["learn", "companion", "class", "game", "discussion", "notes", "team"]).nullable(),
+});
+export type WorldPose = z.infer<typeof worldPoseSchema>;
+export const worldTabSchema = z.object({ tabId: z.uuid() });
+export const worldPresenceUpdateSchema = worldTabSchema.extend({ pose: worldPoseSchema });
+export const editRequestDecisionParamsSchema = z.object({ id: z.uuid(), userId: z.uuid(), decision: z.enum(["approve", "reject"]) });

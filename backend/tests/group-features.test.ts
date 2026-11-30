@@ -172,7 +172,7 @@ describe("F-11 public notebooks and join requests, F-14 study partners", () => {
     expect(list.map((n: { title: string }) => n.title)).not.toContain("Rahasia Pribadi");
     expect((await guest.agent.get("/api/v1/public/notebooks?q=sorting")).body.data).toHaveLength(1);
     expect((await guest.agent.get("/api/v1/public/notebooks?category=Kimia")).body.data).toHaveLength(0);
-    expect((await guest.agent.get(`/api/v1/notebooks/${pub}`)).status).toBe(404); // public means discoverable, not readable
+    expect((await guest.agent.get(`/api/v1/notebooks/${pub}`)).body.data).toMatchObject({ role: "viewer", isMember: false });
     expect((await guest.agent.post(`/api/v1/public/notebooks/${pub}/join-requests`).send({ message: "Boleh gabung?" })).status).toBe(201);
     const pending = (await owner.agent.get(`/api/v1/notebooks/${pub}/join-requests`)).body.data;
     expect(pending).toHaveLength(1);

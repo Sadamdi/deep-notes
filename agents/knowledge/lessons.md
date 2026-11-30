@@ -90,3 +90,7 @@ IntersectionObserver can be absent in embedded browser surfaces, so reveal effec
 ## [frontend] Use one responsive wordmark asset across page families and size it by placement
 Use one responsive wordmark asset across page families and size it by placement so its tagline remains decorative at compact header widths.
 (dicatat 2026-11-28)
+
+## [workspace] Pisahkan izin baca materi publik dari keanggotaan workspace
+Pisahkan izin baca materi publik dari keanggotaan workspace. Kehadiran kelas dan pose avatar punya siklus berbeda, jadi gunakan endpoint terpisah dan uji dari dua sesi browser.
+(dicatat 2026-11-30)

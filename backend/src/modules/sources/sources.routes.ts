@@ -7,7 +7,7 @@ import { ok } from "../../lib/apiResponse.js";
 import { logActivity } from "../../lib/activity.js";
 import { AppError } from "../../lib/errors.js";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
-import { notebookAccess, requireAuth } from "../../middleware/auth.js";
+import { sharedMaterialAccess, requireAuth } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
 import {
   MAX_FILE_BYTES,
@@ -87,7 +87,7 @@ async function createSource(req: Request, title: string, kind: string, origin: s
 
 sourceRoutes.post(
   "/file",
-  notebookAccess("editor"),
+  sharedMaterialAccess("editor"),
   upload.single("file"),
   asyncHandler(async (req, res) => {
     const f = req.file;
@@ -140,7 +140,7 @@ sourceRoutes.post(
 
 sourceRoutes.post(
   "/text",
-  notebookAccess("editor"),
+  sharedMaterialAccess("editor"),
   validate("body", addTextSourceSchema),
   asyncHandler(async (req, res) => {
     const b = req.body as { title: string; text: string };
@@ -150,7 +150,7 @@ sourceRoutes.post(
 
 sourceRoutes.post(
   "/link",
-  notebookAccess("editor"),
+  sharedMaterialAccess("editor"),
   validate("body", addLinkSourceSchema),
   asyncHandler(async (req, res) => {
     const b = req.body as { url: string; title?: string };
@@ -165,33 +165,33 @@ const SRC_FIELDS = `s.id, s.title, s.kind, s.status, s.error, s.page_count AS "p
 
 sourceRoutes.get(
   "/",
-  notebookAccess("viewer"),
+  sharedMaterialAccess("viewer"),
   asyncHandler(async (req, res) => {
     const rows = await (await getDb()).query(
       `SELECT ${SRC_FIELDS} FROM sources s JOIN users u ON u.id = s.uploaded_by WHERE s.notebook_id = $1 ORDER BY s.created_at DESC`,
       [req.member!.notebookId],
     );
-    res.json(ok(rows));
+    res.json(ok(req.member!.isMember ? rows : rows.map((source) => ({ ...source, error: null }))));
   }),
 );
 
 sourceRoutes.get(
   "/:sourceId",
-  notebookAccess("viewer"),
+  sharedMaterialAccess("viewer"),
   asyncHandler(async (req, res) => {
     const rows = await (await getDb()).query(
       `SELECT ${SRC_FIELDS} FROM sources s JOIN users u ON u.id = s.uploaded_by WHERE s.notebook_id = $1 AND s.id::text = $2`,
       [req.member!.notebookId, req.params.sourceId],
     );
     if (!rows[0]) throw new AppError("NOT_FOUND", "Source not found");
-    res.json(ok(rows[0]));
+    res.json(ok(req.member!.isMember ? rows[0] : { ...rows[0], error: null }));
   }),
 );
 
 /** Text of one page, so a citation chip can open the exact passage. */
 sourceRoutes.get(
   "/:sourceId/pages/:page",
-  notebookAccess("viewer"),
+  sharedMaterialAccess("viewer"),
   asyncHandler(async (req, res) => {
     const page = Number(req.params.page);
     if (!Number.isInteger(page) || page < 1) throw new AppError("VALIDATION", "Invalid page");
@@ -206,8 +206,22 @@ sourceRoutes.get(
 );
 
 sourceRoutes.get(
+  "/:sourceId/text",
+  sharedMaterialAccess(),
+  asyncHandler(async (req, res) => {
+    const rows = await (await getDb()).query<{ content: string }>(
+      `SELECT c.content FROM source_chunks c JOIN sources s ON s.id = c.source_id
+       WHERE s.notebook_id = $1 AND s.id::text = $2 AND s.status = 'ready' AND c.page IS NULL ORDER BY c.idx`,
+      [req.member!.notebookId, req.params.sourceId],
+    );
+    if (!rows.length) throw new AppError("NOT_FOUND", "Source text not found");
+    res.json(ok({ text: rows.map((row) => row.content).join("\n\n") }));
+  }),
+);
+
+sourceRoutes.get(
   "/:sourceId/transcript",
-  notebookAccess("viewer"),
+  sharedMaterialAccess("viewer"),
   asyncHandler(async (req, res) => {
     const db = await getDb();
     const source = await db.query<{ id: string; kind: string; status: string }>("SELECT id, kind, status FROM sources WHERE notebook_id = $1 AND id::text = $2", [req.member!.notebookId, req.params.sourceId]);
@@ -222,7 +236,7 @@ sourceRoutes.get(
 
 sourceRoutes.delete(
   "/:sourceId",
-  notebookAccess("editor"),
+  sharedMaterialAccess("editor"),
   asyncHandler(async (req, res) => {
     const db = await getDb();
     const rows = await db.query<{ uploaded_by: string }>("SELECT uploaded_by FROM sources WHERE notebook_id = $1 AND id::text = $2", [

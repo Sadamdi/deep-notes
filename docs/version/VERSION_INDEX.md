@@ -5,7 +5,7 @@ Every task gets an entry: a `Plan` before code, `Released` after it is merged an
 
 | Version | Date | Type | Title | Status | File |
 |---|---|---|---|---|---|
-| v0.0.30 | 2026-11-30 | UI / 3D | 3D framing: real room wall, students with faces, class and friend views | In Progress | [v20261130-3d-framing.md](v20261130-3d-framing.md) |
+| v0.0.30 | 2026-11-30 | UI / 3D | 3D framing and solid bodies: real room wall, students with faces, no walking through | In Progress | [v20261130-3d-framing.md](v20261130-3d-framing.md) |
 | v0.0.29 | 2026-11-30 | Feature | Livelier 3D rooms, AI visual tools in class, game monitor, tour | In Progress | [v20261130-3d-visual-tools.md](v20261130-3d-visual-tools.md) |
 | v0.0.18 | 2026-11-29 | Feature | 3D Bubi and the walkable study room | Released | [v20261129-3d-study-room.md](v20261129-3d-study-room.md) |
 | v0.0.28 | 2026-11-28 | UI / Motion | FigCraft route alignment and reactive Bubi | In Progress | [v20261128-figcraft-reactive-bubi.md](v20261128-figcraft-reactive-bubi.md) |

@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { buildStationScene, type RoomContent, type StationScene } from "./stationScene";
-import { OBSTACLES, pushOut } from "./worldLayout";
+import { doorSpot, OBSTACLES, pushOut } from "./worldLayout";
 import { backdrop, bubbles, decorate, pipeline, plant, prefersCalm, rounded, tune, wallPaint, woodFloor } from "./look";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
@@ -259,7 +259,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       door.add(box(0.14, 2.3, 0.2, 0x8a6239, -0.64, 1.15, 0), box(0.14, 2.3, 0.2, 0x8a6239, 0.64, 1.15, 0), box(1.42, 0.14, 0.2, 0x8a6239, 0, 2.28, 0), opening, spill, leaf);
       door.userData.glow = inside;
       door.userData.spill = spill;
-      door.position.set(station.x + (station.x > 0 ? -1.55 : 1.55), 0, station.z - 0.35);
+      door.position.set(doorSpot(station).x, 0, doorSpot(station).z);
       door.userData.leaf = leaf;
       scene.add(door);
       doors.set(station.key, door);
@@ -300,7 +300,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       scene.add(friend.root);
       const label = tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95), 2);
       // each member strolls to a corner, stays a while, then moves on (seeded per member, so it looks natural)
-      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3 });
+      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3, stuck: 0, face: null as number | null });
     });
 
     const rig = buildBubi();
@@ -534,7 +534,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       velocity.y += ((dz / length) * 4.2 - velocity.y) * ease;
       const moving = velocity.length() > 0.35;
       if (moving) {
-        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.55 })), { x: bubi.position.x, z: bubi.position.z, r: 0.6 }];
+        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.3 })), { x: bubi.position.x, z: bubi.position.z, r: 0.55 }];
         const free = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
         // the door walk goes through its frame on purpose
         const next = entry ? free : pushOut(free.x, free.z, [...OBSTACLES, ...people]);
@@ -565,14 +565,27 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           const gx = friend.goal.x - at.x;
           const gz = friend.goal.z - at.z;
           const left = Math.hypot(gx, gz);
-          if (left < 0.15) {
+          if (left < 0.15 || friend.stuck > 1.2) {
             friend.goal = null;
+            friend.stuck = 0;
             friend.until = time + 5 + (friend.seed % 5);
             friend.label.textContent = `${friend.name} · ${DOING[friend.station.key] ?? "belajar"}`;
-            turnTo(friend.root, friend.station.x - at.x, friend.station.z - at.z, 1);
+            // a three-quarter turn: half to the corner, half to the room, so you still see the face
+            const sx = friend.station.x - at.x;
+            const sz = friend.station.z - at.z;
+            const sl = Math.hypot(sx, sz) || 1;
+            const rx = -at.x;
+            const rz = 4 - at.z;
+            const rl = Math.hypot(rx, rz) || 1;
+            friend.face = Math.atan2(sx / sl + (rx / rl) * 0.9, sz / sl + (rz / rl) * 0.9);
           } else {
             walking = true;
-            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, { x: position.x, z: position.z, r: 0.6 }, { x: bubi.position.x, z: bubi.position.z, r: 0.6 }]);
+            // members are solid to you, to Bubi and to each other
+            const bodies = [{ x: position.x, z: position.z, r: 0.3 }, { x: bubi.position.x, z: bubi.position.z, r: 0.55 }, ...others.filter((other) => other !== friend).map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
+            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, ...bodies]);
+            // blocked by someone or something: after a moment the member settles where it is
+            const moved = Math.hypot(next.x - at.x, next.z - at.z);
+            friend.stuck = moved < 1.3 * delta * 0.3 ? friend.stuck + delta : 0;
             at.x = next.x;
             at.z = next.z;
             turnTo(friend.root, gx, gz, delta);
@@ -585,6 +598,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           const dx = position.x - at.x;
           const dz = position.z - at.z;
           if (Math.hypot(dx, dz) < 2.2) turnTo(friend.root, dx, dz, delta * 0.4);
+          else if (friend.face !== null) turnTo(friend.root, Math.sin(friend.face), Math.cos(friend.face), delta * 0.5);
         } else friend.arms[1]!.rotation.z = 0;
         at.y = walking ? Math.abs(Math.sin((time + index) * 11)) * 0.05 : Math.max(0, Math.sin(time * 2 + index)) * 0.025;
       });
@@ -622,17 +636,19 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         const speed = live.current.follow ? 3.2 : 1.7;
         bubi.position.x += (gx / length) * speed * delta;
         bubi.position.z += (gz / length) * speed * delta;
-        if (!closeUp) {
-          const solid = pushOut(bubi.position.x, bubi.position.z, OBSTACLES);
-          bubi.position.x = solid.x;
-          bubi.position.z = solid.z;
-        }
         turnTo(bubi, gx, gz, delta);
       } else {
         // standing still, Bubi turns to face you; while chatting it faces the camera so you see its face
         const toX = time < chatting ? camera.position.x - bubi.position.x : position.x - bubi.position.x;
         const toZ = time < chatting ? camera.position.z - bubi.position.z : position.z - bubi.position.z;
         turnTo(bubi, toX, toZ, delta * 0.6);
+      }
+      if (!closeUp && !(entry && entry.at !== null)) {
+        // Bubi is solid too: furniture, you and the members push it aside, walking or standing
+        const bodies = [{ x: position.x, z: position.z, r: 0.3 }, ...others.map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
+        const solid = pushOut(bubi.position.x, bubi.position.z, [...OBSTACLES, ...bodies], 0.55);
+        bubi.position.x = THREE.MathUtils.damp(bubi.position.x, solid.x, 14, delta);
+        bubi.position.z = THREE.MathUtils.damp(bubi.position.z, solid.z, 14, delta);
       }
       if (time - act.at > GESTURE_SECONDS + 1.5) act = { clip: IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)]!, at: time };
       const wanted = walking

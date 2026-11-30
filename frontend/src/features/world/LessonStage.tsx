@@ -74,7 +74,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     : explain.isError ? { title: "Ups", body: explain.error.message, footer: "Coba tanyakan lagi." }
     : beat ? { title: `Bagian ${step + 1} dari ${lesson!.beats.length}`, body: beat.say, footer: citation ? `Sumber: ${citation.sourceTitle}${citation.page ? ` hlm. ${citation.page}` : ""}` : "" }
     : { title: "Selamat datang di kelas!", body: "Pilih materi dan gaya mengajarku, lalu tekan Mulai belajar.", footer: source?.title ?? "Semua materi workspace" };
-  const ideas = lesson ? lesson.beats.slice(0, step + 1).map((item) => ({ text: keyIdea(item.say), page: item.citation !== null ? lesson.citations[item.citation]?.page ?? null : null })) : [];
+  const ideas = lesson ? lesson.beats.slice(0, step + 1).map((item) => ({ text: item.visual?.title?.trim() || keyIdea(item.say), page: item.citation !== null ? lesson.citations[item.citation]?.page ?? null : null })) : [];
   // the AI's visual tool for this step (greetings and closing questions usually have none)
   const visual: Visual | null = beat?.visual ?? null;
   if (visual && style !== "friend") board.narrow = true;
@@ -169,11 +169,11 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     glowRing.position.y = 0.865;
     const stool = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 28), new THREE.MeshStandardMaterial({ color: 0xff7466, roughness: 0.5 }));
-    seat.position.y = 0.48;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.46, 12), new THREE.MeshStandardMaterial({ color: 0x8a6239 }));
-    post.position.y = 0.23;
+    seat.position.y = 0.6;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.58, 12), new THREE.MeshStandardMaterial({ color: 0x8a6239 }));
+    post.position.y = 0.29;
     stool.add(seat, post);
-    stool.position.set(0.25, 0, -1.4);
+    stool.position.set(0.3, 0, -1.55);
     table.add(top, leg, foot, plate, glowRing, stool);
     table.position.set(0.05, 0, 0.75);
     table.scale.setScalar(0.001);
@@ -195,7 +195,8 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     student.add(head, hair, torso);
     add(0.6, 0.08, 0.5, 0x8a6239, 0, 0.55, 0.05, student);
     add(0.6, 0.6, 0.08, 0x8a6239, 0, 0.9, 0.34, student);
-    student.position.set(-0.2, 0, 2.15);
+    student.position.set(-1.55, 0, 2.35);
+    student.rotation.y = 0.28;
     scene.add(student);
 
     const rig = buildBubi();
@@ -353,7 +354,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
 
       // the teacher stands by the board; a friend sits across the round table; a coach paces
       const friendly = state.style === "friend";
-      const spot = friendly ? { x: 0.3, z: -0.62, turn: 0.15 } : state.style === "coach" ? { x: -2.7 + Math.sin(time * 0.8) * 0.7, z: -1.2, turn: 0.4 } : { x: -2.9, z: -1.6, turn: 0.5 };
+      const spot = friendly ? { x: 0.35, z: -0.8, turn: 0.15 } : state.style === "coach" ? { x: -2.7 + Math.sin(time * 0.8) * 0.7, z: -1.2, turn: 0.4 } : { x: -2.45, z: -1.05, turn: 0.45 };
       table.scale.setScalar(Math.max(0.001, THREE.MathUtils.damp(table.scale.x, friendly ? 1 : 0.001, 5, delta)));
       table.visible = table.scale.x > 0.01;
       desks.visible = !friendly || table.scale.x < 0.5;
@@ -361,7 +362,13 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
       if (camera.aspect < 1) spot.x = spot.x * 0.42 - 0.1;
       teacher.position.x = THREE.MathUtils.damp(teacher.position.x, spot.x, 3, delta);
       teacher.position.z = THREE.MathUtils.damp(teacher.position.z, spot.z, 3, delta);
-      if (time >= pointUntil) teacher.rotation.y = THREE.MathUtils.damp(teacher.rotation.y, spot.turn, 4, delta);
+      const facing = friendly ? Math.atan2(camera.position.x - teacher.position.x, camera.position.z - teacher.position.z) : spot.turn;
+      if (time >= pointUntil) teacher.rotation.y = THREE.MathUtils.damp(teacher.rotation.y, facing, 4, delta);
+      // you sit at the table beside Bubi as a friend, at your desk as a pupil
+      const seatAt = friendly ? { x: -1.05, z: 1.45, turn: Math.atan2(-1.1, 0.7) } : { x: -1.55, z: 2.35, turn: 0.28 };
+      student.position.x = THREE.MathUtils.damp(student.position.x, seatAt.x, 3, delta);
+      student.position.z = THREE.MathUtils.damp(student.position.z, seatAt.z, 3, delta);
+      student.rotation.y = THREE.MathUtils.damp(student.rotation.y, seatAt.turn, 3, delta);
       // walking legs when Bubi crosses the room; sitting lower on the stool as a friend
       const pace = teacher.position.distanceTo(lastTeacher) / Math.max(delta, 0.001);
       lastTeacher.copy(teacher.position);
@@ -379,7 +386,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
         }
       }
       shownVisual?.scene.update(time - shownVisual.born);
-      const stageAt = friendly ? new THREE.Vector3(0.05, 1.62, 0.75) : new THREE.Vector3(1.85, 2.2, -2.72);
+      const stageAt = friendly ? new THREE.Vector3(-0.35, 1.9, 0.6) : new THREE.Vector3(1.85, 2.2, -2.72);
       stage.position.lerp(stageAt, 1 - Math.exp(-delta * 6));
       stage.scale.setScalar(THREE.MathUtils.damp(stage.scale.x || 1, friendly ? 0.62 : 0.95, 6, delta));
       stage.rotation.x = THREE.MathUtils.damp(stage.rotation.x, friendly ? -0.12 : 0, 6, delta);
@@ -400,7 +407,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
         block.body.position.lerpVectors(block.from, block.to, eased);
         block.body.position.y += Math.sin(eased * Math.PI) * 0.7 + (flight >= 1 ? Math.sin(time * 1.6 + block.index) * 0.025 : 0);
         block.body.scale.setScalar(pop * (current ? 1.08 : 0.94));
-        block.body.rotation.y = -0.35 + (1 - eased) * 2.4;
+        block.body.rotation.y = Math.atan2(camera.position.x - block.body.position.x, camera.position.z - block.body.position.z) * 0.85 + (1 - eased) * 2.4;
         const face = block.body.children[1] as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
         face.material.emissiveIntensity = THREE.MathUtils.damp(face.material.emissiveIntensity, current ? 0.18 : 0, 6, delta);
         // the link to the previous block grows once this one has landed
@@ -436,8 +443,8 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
         : pointing ? poseFor("point_right", 1.6 - (pointUntil - time), time) : poseFor(state.animation, since % 3.4, time);
       for (const part of Object.keys(pose) as (keyof Pose)[]) pose[part] = THREE.MathUtils.damp(pose[part], wanted[part], 10, delta);
       apply(rig, { ...pose, slide: 0 });
-      rig.root.position.y = THREE.MathUtils.damp(rig.root.position.y, seated ? 0.86 : 1.2, 6, delta);
-      teacher.scale.setScalar(THREE.MathUtils.damp(teacher.scale.x, friendly ? 0.68 : 1, 4, delta));
+      rig.root.position.y = THREE.MathUtils.damp(rig.root.position.y, seated ? 1.5 : 1.2, 6, delta);
+      teacher.scale.setScalar(THREE.MathUtils.damp(teacher.scale.x, friendly ? 0.68 : 0.84, 4, delta));
       wobble(rig, time, state.speaking ? 0.02 : 0);
       const talking = state.speaking && shown < state.board.body.length + 40;
       rig.mouth.visible = talking;
@@ -448,14 +455,14 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
       // walk in: the camera glides from the door to behind your chair
       const enter = 1 - Math.pow(1 - Math.min(1, Math.max(0, time - start - 1.1) / 2), 3);
       const distance = camera.aspect < 1 ? 8.6 : 5.6;
-      const eye = new THREE.Vector3(Math.sin(yaw) * distance + 0.2, 2.75, Math.cos(yaw) * distance - 0.4);
+      const eye = new THREE.Vector3(Math.sin(yaw) * distance + 0.2, 3.05, Math.cos(yaw) * distance + 0.4);
       cozy = THREE.MathUtils.damp(cozy, friendly ? 1 : 0, 3, delta);
-      eye.lerp(new THREE.Vector3(2.4 + Math.sin(yaw) * 1.8, 3.05, 3.9 - Math.abs(Math.sin(yaw)) * 0.8), cozy);
+      eye.lerp(new THREE.Vector3(1.7 + Math.sin(yaw) * 2.2, 2.55, 4.9 - Math.abs(Math.sin(yaw)) * 0.8), cozy);
       camera.position.lerpVectors(new THREE.Vector3(5, 3.6, 6), eye, enter);
       // with a lesson on, the view slides right so the idea tower is in frame
       reach = THREE.MathUtils.damp(reach, blocks.length && camera.aspect >= 1 && !friendly ? 0.75 : 0, 2.5, delta);
       camera.position.x += reach;
-      camera.lookAt(reach * (1 - cozy) + 0.05 * cozy, 1.75 - 0.5 * cozy, -1.6 + 2.1 * cozy);
+      camera.lookAt(reach * (1 - cozy) - 0.1 * cozy, 1.75 - 0.45 * cozy, -1.6 + 1.75 * cozy);
       if (!calm) air.update(delta, time);
       look.render();
     });

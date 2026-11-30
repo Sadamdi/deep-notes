@@ -103,7 +103,10 @@ playRoutes.get(
     const rows = await (await getDb()).query(
       `SELECT g.id, g.mode, g.status, g.focus_topic AS "focusTopic", g.created_at AS "createdAt", jsonb_array_length(g.plan)::int AS "roundCount",
               (SELECT count(*)::int FROM session_participants p WHERE p.session_id = g.id) AS "players"
-       FROM game_sessions g WHERE g.notebook_id = $1 AND (g.status <> 'finished' OR EXISTS (SELECT 1 FROM session_participants p WHERE p.session_id = g.id AND p.user_id = $2))
+       FROM game_sessions g WHERE g.notebook_id = $1
+         AND (g.status <> 'finished' OR EXISTS (SELECT 1 FROM session_participants p WHERE p.session_id = g.id AND p.user_id = $2))
+         -- a waiting room nobody started within three hours is stale: keep it out of the "waiting for players" list
+         AND (g.status <> 'waiting' OR g.created_at > now() - interval '3 hours' OR g.created_by = $2)
        ORDER BY g.created_at DESC LIMIT 30`,
       [req.member!.notebookId, req.user!.id],
     );

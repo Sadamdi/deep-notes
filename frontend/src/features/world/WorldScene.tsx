@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "@/components/shared/bubiPose";
 import { buildStationScene, type RoomContent, type StationScene } from "./stationScene";
-import { OBSTACLES, pushOut } from "./worldLayout";
+import { doorSpot, OBSTACLES, pushOut } from "./worldLayout";
 import { backdrop, bubbles, decorate, pipeline, plant, prefersCalm, rounded, tune, wallPaint, woodFloor } from "./look";
 import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Station } from "./worldLayout";
 
@@ -60,39 +60,72 @@ function box(w: number, h: number, d: number, color: number, x: number, y: numbe
   return mesh;
 }
 
-function person(shirt: number) {
+const HAIR = [0x2d2220, 0x4a3326, 0x1f1a1a, 0x6b4a2f];
+const SKIN = [0xf2c9a0, 0xe0b088, 0xc99872, 0xf0c39a];
+
+/** A small student: rounded body, shirt with collar, trousers, shoes, hair with a fringe, a face that blinks. */
+function person(shirt: number, seed = 0) {
   const root = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), material(0xf2c9a0));
-  head.position.y = 1.32;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), material(0x2d2220));
-  hair.position.y = 1.35;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.34, 6, 16), material(shirt));
-  torso.position.y = 0.76;
+  const skin = SKIN[seed % SKIN.length]!;
+  const hairColor = HAIR[seed % HAIR.length]!;
+  const body = new THREE.Group();
+  root.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), material(skin));
+  head.position.y = 1.36;
+  head.scale.set(1, 0.96, 0.94);
+  // hair cap plus a fringe, so the head is not a bare ball
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.315, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), material(hairColor));
+  hair.position.y = 1.39;
+  hair.rotation.x = -0.18;
+  const fringe = rounded(0.46, 0.1, 0.16, hairColor, 0, 1.58, 0.19, 0.04);
+  fringe.rotation.x = -0.5;
+  const eyes = [-1, 1].map((side) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), material(0x1b1b1b));
+    eye.position.set(side * 0.1, 1.38, 0.27);
+    eye.scale.set(1, 1.25, 0.6);
+    body.add(eye);
+    return eye;
+  });
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material(0x1b1b1b));
-    eye.position.set(side * 0.12, 1.34, 0.31);
-    root.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), material(0xf29b8f));
+    cheek.position.set(side * 0.17, 1.29, 0.24);
+    cheek.scale.set(1, 0.6, 0.4);
+    body.add(cheek);
   }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 14, Math.PI), material(0x7a3b32));
+  mouth.position.set(0, 1.26, 0.28);
+  mouth.rotation.z = Math.PI;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 12), material(skin));
+  neck.position.y = 1.07;
+  const torso = rounded(0.5, 0.5, 0.32, shirt, 0, 0.8, 0, 0.13);
+  const collar = rounded(0.26, 0.06, 0.12, 0xf7f3ea, 0, 1.03, 0.1, 0.02);
+  const belt = rounded(0.5, 0.08, 0.33, 0x23404c, 0, 0.56, 0, 0.03);
   const legs = [-1, 1].map((side) => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.13, 0.48, 0);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.26, 4, 10), material(0x23404c));
+    hip.position.set(side * 0.12, 0.54, 0);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.28, 4, 10), material(0x2f4b5c));
     leg.position.y = -0.24;
-    hip.add(leg);
-    root.add(hip);
+    const shoe = rounded(0.17, 0.09, 0.26, 0x3b2b25, 0, -0.5, 0.04, 0.04);
+    hip.add(leg, shoe);
+    body.add(hip);
     return hip;
   });
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.32, 0.96, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.3, 4, 10), material(shirt));
-    arm.position.y = -0.2;
-    shoulder.add(arm);
-    root.add(shoulder);
+    shoulder.position.set(side * 0.31, 0.98, 0);
+    shoulder.rotation.z = side * 0.12;
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.16, 4, 10), material(shirt));
+    sleeve.position.y = -0.1;
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 4, 10), material(skin));
+    forearm.position.y = -0.3;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), material(skin));
+    hand.position.y = -0.42;
+    shoulder.add(sleeve, forearm, hand);
+    body.add(shoulder);
     return shoulder;
   });
-  root.add(head, hair, torso);
-  return { root, legs, arms };
+  body.add(head, hair, fringe, mouth, neck, torso, collar, belt);
+  return { root, legs, arms, eyes, head };
 }
 
 function furniture(station: Station) {
@@ -148,7 +181,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
 
     const scene = new THREE.Scene();
     scene.background = backdrop();
-    scene.fog = new THREE.Fog(0xdff3ee, 16, 30);
+    scene.fog = new THREE.Fog(0xf1ede3, 18, 34);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
     // a warm key from the windows and a cooler, weaker sky fill, so shapes keep their shading
     scene.add(new THREE.HemisphereLight(0xdcefff, 0x8a6a48, 1.05));
@@ -167,9 +200,15 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2), woodFloor(ROOM.halfWidth * 2, ROOM.halfDepth * 2));
     floor.position.y = -0.1;
     scene.add(floor);
+    // a soft stage around the room, so a high camera never looks into empty space
+    const stage = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 1 }));
+    stage.rotation.x = -Math.PI / 2;
+    stage.position.y = -0.21;
+    stage.receiveShadow = true;
+    scene.add(stage);
     const paint = wallPaint();
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 2.4, 0.2), paint);
-    backWall.position.set(0, 1.2, -ROOM.halfDepth - 0.1);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 4.6, 0.2), paint);
+    backWall.position.set(0, 2.3, -ROOM.halfDepth - 0.1);
     scene.add(backWall);
     for (const side of [-1, 1]) {
       const low = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, ROOM.halfDepth * 2), paint);
@@ -179,6 +218,14 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     }
     // wainscot and skirting on the back wall
     still.add(box(ROOM.halfWidth * 2, 0.8, 0.04, 0x9fd3c6, 0, 0.4, -ROOM.halfDepth + 0.02), box(ROOM.halfWidth * 2, 0.06, 0.06, 0xf7f3ea, 0, 0.82, -ROOM.halfDepth + 0.03), box(ROOM.halfWidth * 2, 0.12, 0.05, 0xf7f3ea, 0, 0.06, -ROOM.halfDepth + 0.04));
+    // picture rail, a calmer upper band and a crown moulding: the wall reads as a real room, not a stage flat
+    still.add(box(ROOM.halfWidth * 2, 0.07, 0.07, 0xf7f3ea, 0, 2.86, -ROOM.halfDepth + 0.03), box(ROOM.halfWidth * 2, 1.66, 0.03, 0xe9efe6, 0, 3.72, -ROOM.halfDepth + 0.015), box(ROOM.halfWidth * 2 + 0.4, 0.18, 0.22, 0xf7f3ea, 0, 4.55, -ROOM.halfDepth + 0.06));
+    for (const x of [-5.5, -1.8, 1.8, 5.5]) {
+      // pendant lamps hanging from the ceiling line
+      const cord = box(0.02, 1.3, 0.02, 0x3a3a3a, x, 3.85, -ROOM.halfDepth + 0.9);
+      const shade = rounded(0.46, 0.2, 0.46, 0xf2e3c4, x, 3.15, -ROOM.halfDepth + 0.9, 0.09);
+      still.add(cord, shade);
+    }
     [[-7.2, 5], [7.2, 5], [-7.2, -1], [7.2, -1]].forEach(([x, z], index) => still.add(plant(x!, z!, index + 1)));
     bake(still, scene);
     const decor = decorate(scene, -ROOM.halfDepth + 0.05, ROOM.halfWidth);
@@ -196,7 +243,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       scene.add(group);
       return { station, surfaces, fade: 1 };
     });
-    const air = bubbles(70, ROOM.halfWidth - 0.6, ROOM.halfDepth - 0.6);
+    const air = bubbles(26, ROOM.halfWidth - 0.6, ROOM.halfDepth - 0.6);
     scene.add(air.points);
     const calm = prefersCalm();
     const look = pipeline(renderer, scene, camera);
@@ -218,7 +265,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       door.add(box(0.14, 2.3, 0.2, 0x8a6239, -0.64, 1.15, 0), box(0.14, 2.3, 0.2, 0x8a6239, 0.64, 1.15, 0), box(1.42, 0.14, 0.2, 0x8a6239, 0, 2.28, 0), opening, spill, leaf);
       door.userData.glow = inside;
       door.userData.spill = spill;
-      door.position.set(station.x + (station.x > 0 ? -1.55 : 1.55), 0, station.z - 0.35);
+      door.position.set(doorSpot(station).x, 0, doorSpot(station).z);
       door.userData.leaf = leaf;
       scene.add(door);
       doors.set(station.key, door);
@@ -243,7 +290,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       node.addEventListener("click", () => live.current.onOpen(station));
     });
 
-    const me = person(0x25b8a8);
+    const me = person(0x25b8a8, 0);
     me.root.position.set(0, 0, 1);
     scene.add(me.root);
     tag("Kamu", "world-tag--me", () => me.root.position.clone().setY(1.95), 0);
@@ -251,7 +298,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const shirts = [0x8f6fd8, 0xf2a63b, 0xd96c5f, 0x4a90d9, 0x7ab55c];
     const DOING: Record<string, string> = { learn: "baca materi", companion: "tanya Bubi", class: "lihat papan", game: "main game", discussion: "diskusi", notes: "nulis catatan", team: "cek progres" };
     const others = friends.slice(0, 5).map((name, index) => {
-      const friend = person(shirts[index % shirts.length]!);
+      const friend = person(shirts[index % shirts.length]!, index + 1);
       const station = STATIONS[(index * 2 + 4) % STATIONS.length]!;
       const spot = standingPoint(station);
       friend.root.position.set(spot.x + 0.7, 0, spot.z);
@@ -259,7 +306,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       scene.add(friend.root);
       const label = tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95), 2);
       // each member strolls to a corner, stays a while, then moves on (seeded per member, so it looks natural)
-      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3 });
+      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3, stuck: 0, face: null as number | null });
     });
 
     const rig = buildBubi();
@@ -288,6 +335,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       show?.scene.dispose();
       show = null;
       me.root.visible = true;
+      doors.forEach((door) => { door.visible = true; });
       bubi.visible = true;
       others.forEach((friend) => { friend.root.visible = true; });
       overlay.classList.remove("world-labels--hidden");
@@ -306,7 +354,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         bubi.visible = false;
         others.forEach((friend) => { friend.root.visible = false; });
         overlay.classList.add("world-labels--hidden");
-        doors.forEach((door) => { door.userData.leaf.rotation.y = 0; });
+        // in a close-up the doorway frame would stand in front of the corner, so it steps aside
+        doors.forEach((door) => { door.userData.leaf.rotation.y = 0; door.visible = false; });
         if (!doors.has(station.key)) target = { ...standingPoint(station) }; },
       enter: (station) => {
         const door = doors.get(station.key);
@@ -414,6 +463,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       walker.legs[1]!.rotation.x = -swing;
       walker.arms[0]!.rotation.x = -swing;
       walker.arms[1]!.rotation.x = swing;
+      // blink every few seconds (each walker on its own beat)
+      const lid = (time * 0.37 + walker.legs[0]!.id * 0.13) % 1 < 0.035 ? 0.15 : 1;
+      walker.eyes.forEach((eye) => { eye.scale.y = 1.25 * lid; });
     };
     const turnTo = (object: THREE.Object3D, dx: number, dz: number, delta: number) => {
       const wanted = Math.atan2(dx, dz);
@@ -461,8 +513,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           entry.door.userData.leaf.rotation.y = -Math.min(1, progress * 2.2) * 1.7;
           // light pours out of the room as the door opens
           const open = Math.min(1, progress * 2.2);
-          (entry.door.userData.glow as THREE.MeshStandardMaterial).emissiveIntensity = open * 2.4;
-          (entry.door.userData.spill as THREE.PointLight).intensity = open * 6;
+          (entry.door.userData.glow as THREE.MeshStandardMaterial).emissiveIntensity = open * 1.1;
+          (entry.door.userData.spill as THREE.PointLight).intensity = open * 3.2;
           const walk = Math.max(0, progress - 0.3) / 0.7;
           position.z = doorway.z + 0.8 - walk;
           me.root.scale.setScalar(1 - walk * 0.55);
@@ -488,7 +540,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       velocity.y += ((dz / length) * 4.2 - velocity.y) * ease;
       const moving = velocity.length() > 0.35;
       if (moving) {
-        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.55 })), { x: bubi.position.x, z: bubi.position.z, r: 0.6 }];
+        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.3 })), { x: bubi.position.x, z: bubi.position.z, r: 0.55 }];
         const free = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
         // the door walk goes through its frame on purpose
         const next = entry ? free : pushOut(free.x, free.z, [...OBSTACLES, ...people]);
@@ -519,14 +571,27 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           const gx = friend.goal.x - at.x;
           const gz = friend.goal.z - at.z;
           const left = Math.hypot(gx, gz);
-          if (left < 0.15) {
+          if (left < 0.15 || friend.stuck > 1.2) {
             friend.goal = null;
+            friend.stuck = 0;
             friend.until = time + 5 + (friend.seed % 5);
             friend.label.textContent = `${friend.name} · ${DOING[friend.station.key] ?? "belajar"}`;
-            turnTo(friend.root, friend.station.x - at.x, friend.station.z - at.z, 1);
+            // a three-quarter turn: half to the corner, half to the room, so you still see the face
+            const sx = friend.station.x - at.x;
+            const sz = friend.station.z - at.z;
+            const sl = Math.hypot(sx, sz) || 1;
+            const rx = -at.x;
+            const rz = 4 - at.z;
+            const rl = Math.hypot(rx, rz) || 1;
+            friend.face = Math.atan2(sx / sl + (rx / rl) * 0.9, sz / sl + (rz / rl) * 0.9);
           } else {
             walking = true;
-            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, { x: position.x, z: position.z, r: 0.6 }, { x: bubi.position.x, z: bubi.position.z, r: 0.6 }]);
+            // members are solid to you, to Bubi and to each other
+            const bodies = [{ x: position.x, z: position.z, r: 0.3 }, { x: bubi.position.x, z: bubi.position.z, r: 0.55 }, ...others.filter((other) => other !== friend).map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
+            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, ...bodies]);
+            // blocked by someone or something: after a moment the member settles where it is
+            const moved = Math.hypot(next.x - at.x, next.z - at.z);
+            friend.stuck = moved < 1.3 * delta * 0.3 ? friend.stuck + delta : 0;
             at.x = next.x;
             at.z = next.z;
             turnTo(friend.root, gx, gz, delta);
@@ -539,6 +604,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           const dx = position.x - at.x;
           const dz = position.z - at.z;
           if (Math.hypot(dx, dz) < 2.2) turnTo(friend.root, dx, dz, delta * 0.4);
+          else if (friend.face !== null) turnTo(friend.root, Math.sin(friend.face), Math.cos(friend.face), delta * 0.5);
         } else friend.arms[1]!.rotation.z = 0;
         at.y = walking ? Math.abs(Math.sin((time + index) * 11)) * 0.05 : Math.max(0, Math.sin(time * 2 + index)) * 0.025;
       });
@@ -576,17 +642,19 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         const speed = live.current.follow ? 3.2 : 1.7;
         bubi.position.x += (gx / length) * speed * delta;
         bubi.position.z += (gz / length) * speed * delta;
-        if (!closeUp) {
-          const solid = pushOut(bubi.position.x, bubi.position.z, OBSTACLES);
-          bubi.position.x = solid.x;
-          bubi.position.z = solid.z;
-        }
         turnTo(bubi, gx, gz, delta);
       } else {
         // standing still, Bubi turns to face you; while chatting it faces the camera so you see its face
         const toX = time < chatting ? camera.position.x - bubi.position.x : position.x - bubi.position.x;
         const toZ = time < chatting ? camera.position.z - bubi.position.z : position.z - bubi.position.z;
         turnTo(bubi, toX, toZ, delta * 0.6);
+      }
+      if (!closeUp && !(entry && entry.at !== null)) {
+        // Bubi is solid too: furniture, you and the members push it aside, walking or standing
+        const bodies = [{ x: position.x, z: position.z, r: 0.3 }, ...others.map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
+        const solid = pushOut(bubi.position.x, bubi.position.z, [...OBSTACLES, ...bodies], 0.55);
+        bubi.position.x = THREE.MathUtils.damp(bubi.position.x, solid.x, 14, delta);
+        bubi.position.z = THREE.MathUtils.damp(bubi.position.z, solid.z, 14, delta);
       }
       if (time - act.at > GESTURE_SECONDS + 1.5) act = { clip: IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)]!, at: time };
       const wanted = walking
@@ -613,7 +681,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
           // fly into the monitor until its picture fills the view
           const into = 1 - Math.pow(1 - Math.min(1, (time - dive.at) / 0.9), 3);
           const { centre, facing } = show.scene.screen;
-          eye.lerp(centre.clone().addScaledVector(facing, camera.aspect < 1 ? 0.95 : 0.62), into);
+          eye.lerp(centre.clone().addScaledVector(facing, camera.aspect < 1 ? 1.35 : 1.02), into);
           aim.lerp(centre, into);
         }
       } else if (entry && entry.at !== null) {
@@ -658,6 +726,15 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       const width = element.clientWidth;
       const height = element.clientHeight;
       const placed: { left: number; top: number; right: number; bottom: number }[] = [];
+      // your own figure is never covered by a label
+      if (me.root.visible) {
+        const feet = position.clone().setY(0.1).project(camera);
+        const top = position.clone().setY(1.75).project(camera);
+        const cx = ((feet.x + 1) / 2) * width;
+        const half = Math.max(26, (((1 - feet.y) / 2) - ((1 - top.y) / 2)) * height * 0.22);
+        placed.push({ left: cx - half, right: cx + half, top: ((1 - top.y) / 2) * height + 8, bottom: ((1 - feet.y) / 2) * height });
+      }
+      const faded = new Set(corners.filter((corner) => corner.fade < 0.7).map((corner) => corner.station));
       const ordered = tags.map((item) => ({ item, rank: item.station && item.station === near ? 0.5 : item.rank })).sort((a, b) => a.rank - b.rank);
       for (const { item } of ordered) {
         const point = item.anchor().project(camera);
@@ -670,7 +747,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         const clash = placed.some((other) => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top);
         const far = item.station ? Math.hypot(item.station.x - position.x, item.station.z - position.z) > 5.5 : false;
         item.element.classList.toggle("world-tag--far", far);
-        const shown = point.z < 1 && !clash;
+        const shown = point.z < 1 && !clash && !(item.station && faded.has(item.station));
         item.element.classList.toggle("world-tag--hidden", !shown);
         if (shown) placed.push(rect);
       }

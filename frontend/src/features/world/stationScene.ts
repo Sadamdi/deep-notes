@@ -216,7 +216,8 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
     eye = new THREE.Vector3(0, 1.45, 2.3);
     aim = new THREE.Vector3(0, 1.22, 0);
     heading.position.set(0, 2.2, 0.4);
-    const material = content.sources[0] ? shorten(content.sources[0].title.replace(/^(Wikipedia|Jurnal PLOS) - /, ""), 24) : "materi workspace";
+    // games draw on every ready source of the workspace, so the screen names the whole shelf
+    const material = content.sources.length ? `${content.sources.length} materi kelompok` : "materi workspace";
     let current = 0;
     let slid = -10;
     let direction = 1;

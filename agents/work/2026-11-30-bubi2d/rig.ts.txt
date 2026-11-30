@@ -226,7 +226,7 @@ export function buildBubi() {
     return { shoulder, elbow, side };
   });
 
-  // straight legs and red shoes floating a little below them, the mascot's signature look
+  // straight legs, white socks and red shoes
   const legs = [-1, 1].map((side) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.22, HIP, 0);
@@ -242,7 +242,10 @@ export function buildBubi() {
     heel.position.set(-side * 0.04, SHOE_H / 2, 0);
     shoe.add(toe, heel);
     shoe.position.y = -LEG - GAP - SHOE_H;
-    hip.add(leg, stripe, shoe);
+    // white socks between leg and shoe, as in the drawing
+    const sock = new THREE.Mesh(new RoundedBoxGeometry(0.22, GAP + 0.08, 0.19, 2, 0.05), mat(0xffffff, 0.5));
+    sock.position.y = -LEG - GAP / 2;
+    hip.add(leg, stripe, sock, shoe);
     figure.add(hip);
     return hip;
   });

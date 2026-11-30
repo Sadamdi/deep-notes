@@ -78,7 +78,9 @@ quizRoutes.get(
   notebookAccess("viewer"),
   asyncHandler(async (req, res) => {
     const q = await loadQuiz(req.member!.notebookId, String(req.params.quizId));
-    res.json(ok({ id: q.id, title: q.title, kind: q.kind, timeLimitSec: q.time_limit_sec, perQuestionSec: q.per_question_sec, dueAt: q.due_at, questions: hideAnswers(q.items) }));
+    // the page needs this to say "you already took it" before a weekly quiz is answered a second time
+    const attempts = await (await getDb()).query<{ n: number }>("SELECT count(*)::int AS n FROM quiz_attempts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
+    res.json(ok({ id: q.id, title: q.title, kind: q.kind, timeLimitSec: q.time_limit_sec, perQuestionSec: q.per_question_sec, dueAt: q.due_at, myAttempts: attempts[0]?.n ?? 0, questions: hideAnswers(q.items) }));
   }),
 );
 

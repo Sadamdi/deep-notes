@@ -58,7 +58,10 @@ describe("F-15 weekly group quiz with scoreboard", () => {
     const { owner, member, id } = await group();
     const due = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const q = (await owner.agent.post(`/api/v1/notebooks/${id}/quizzes`).send({ kind: "weekly", count: 3, dueAt: due })).body.data.id;
+    expect((await member.agent.get(`/api/v1/notebooks/${id}/quizzes/${q}`)).body.data.myAttempts).toBe(0);
     expect((await takeQuiz(member.agent, id, q, 2)).status).toBe(201);
+    // the quiz page reads this to show "already taken" instead of letting the member answer again
+    expect((await member.agent.get(`/api/v1/notebooks/${id}/quizzes/${q}`)).body.data.myAttempts).toBe(1);
     expect((await takeQuiz(member.agent, id, q, 3)).status).toBe(409);
     let board = (await owner.agent.get(`/api/v1/notebooks/${id}/quizzes/${q}/scoreboard`)).body.data;
     expect(board.ranking).toHaveLength(1);

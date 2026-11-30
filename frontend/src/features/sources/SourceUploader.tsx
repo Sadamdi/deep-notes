@@ -143,6 +143,7 @@ export function SourceUploader({ notebookId, canUpload }: { notebookId: string; 
             </form>
           </AppDialog>
         </div>
+        {!canUpload && <p className="mt-3 text-xs leading-5 text-muted-foreground">Kamu bisa membaca materi ini. Menambah materi butuh peran editor dari pemilik workspace.</p>}
       </div>
       {error && <ErrorState message={error} />}
       {message && <p className="rounded-xl bg-muted px-3 py-2 text-sm text-foreground" role="status">{message}</p>}

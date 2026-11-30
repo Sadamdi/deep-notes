@@ -200,6 +200,12 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 0.2, ROOM.halfDepth * 2), woodFloor(ROOM.halfWidth * 2, ROOM.halfDepth * 2));
     floor.position.y = -0.1;
     scene.add(floor);
+    // a soft stage around the room, so a high camera never looks into empty space
+    const stage = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 1 }));
+    stage.rotation.x = -Math.PI / 2;
+    stage.position.y = -0.21;
+    stage.receiveShadow = true;
+    scene.add(stage);
     const paint = wallPaint();
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM.halfWidth * 2, 4.6, 0.2), paint);
     backWall.position.set(0, 2.3, -ROOM.halfDepth - 0.1);

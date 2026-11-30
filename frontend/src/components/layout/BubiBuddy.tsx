@@ -69,16 +69,17 @@ export function BubiBuddy() {
   const toggle = (value: boolean) => { setHidden(value); storeHidden(value); };
 
   if (hidden) {
-    return <button className="fixed bottom-20 right-3 z-20 rounded-full border bg-card px-3 py-2 text-xs font-semibold text-navy shadow-md lg:bottom-4" onClick={() => toggle(false)} type="button">Panggil Bubi</button>;
+    return <button className="fixed bottom-20 right-3 z-20 rounded-full border bg-card px-3 py-2 text-xs font-semibold text-navy shadow-md lg:bottom-4 lg:left-4 lg:right-auto" onClick={() => toggle(false)} type="button">Panggil Bubi</button>;
   }
 
+  // on wide screens Bubi sits in the free space under the navigation rail, so it never covers page buttons
   return (
-    <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:bottom-4 lg:right-4">
-      {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card px-3 py-2 text-xs leading-5 text-navy shadow-md">{line?.say ?? scene.line}</p>}
+    <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:bottom-1 lg:left-3 lg:right-auto lg:flex-row-reverse">
+      {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card lg:rounded-br-2xl lg:rounded-bl-sm px-3 py-2 text-xs leading-5 text-navy shadow-md">{line?.say ?? scene.line}</p>}
       <div className="relative">
         <button aria-label="Sembunyikan Bubi" className="pointer-events-auto absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm" onClick={() => toggle(true)} type="button"><X aria-hidden="true" className="size-3" /></button>
         <button aria-label="Ajak Bubi bergerak" className="pointer-events-auto block cursor-pointer rounded-2xl" onClick={() => { setTurn((value) => value + 1); setChat((value) => value + 1); setSpeakingFor(pathname); }} type="button">
-          <BubiMascot animation={line?.move ?? scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-24 sm:h-32" decorative three emotion={line?.emotion ?? scene.emotion} speaking={speakingFor === pathname && chat >= 0} entering={turn === 0} />
+          <BubiMascot animation={line?.move ?? scene.moves[turn % scene.moves.length]} animationKey={`${pathname}:${turn}`} className="h-24 sm:h-32 lg:h-24" decorative three emotion={line?.emotion ?? scene.emotion} speaking={speakingFor === pathname && chat >= 0} entering={turn === 0} />
         </button>
       </div>
     </aside>

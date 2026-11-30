@@ -1,15 +1,13 @@
 // Bubi as a small procedural Three.js character. Runs entirely in the browser; no model files, no server work.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Animation, Emotion } from "@deep-notes/shared";
 import { GESTURE_SECONDS, IDLE_ACTIONS, poseFor, REST, type Pose } from "./bubiPose";
 
 const SKIN = 0xbcebda;
 const LIMB = 0xa9e2cf;
-const IRIS = 0x25b8a8;
 const SHOE = 0xcc4e44;
-const BEAK = 0xfdf0a2;
-const INK = 0x1a5f5a;
 
 const faces: Record<Emotion, { brow: number; lift: number; eye: number; smile: number }> = {
   idle: { brow: 0, lift: 0, eye: 1, smile: 0.35 },
@@ -22,112 +20,250 @@ const faces: Record<Emotion, { brow: number; lift: number; eye: number; smile: n
 
 type Rig = ReturnType<typeof buildBubi>;
 
+// proportions read from the 2D mascot (public/assets/bubi-idle.svg): bell 1 : legs 0.41 : gap 0.13 : shoe 0.16
+const BELL_TOP = 1;
+const HEM = -0.4;
+const SCALLOP = 0.15;
+const HIP = -0.36;
+const LEG = 0.8;
+const GAP = 0.18;
+const SHOE_H = 0.24;
+// the whole figure is scaled so the shoes still stand on y = -1.2 and the bell top stays at y = 1, like before
+const FEET = HIP - LEG - GAP - SHOE_H;
+const FIT = 2.2 / (BELL_TOP - FEET);
+const FACE_Y = 0.12;
+
+type FaceState = { open: number; gazeX: number; gazeY: number; brow: number; lift: number; talk: number; cheeks: number };
+
+/** The face drawn from the 2D design: almond eyes with a flat lower edge, teal iris under a curved lid, thick brows, a small beak. */
+function faceTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  // the canvas covers x and y in [-1.1, 1.1] around (0, FACE_Y), in bell units
+  const unit = 1024 / 2.2;
+  const px = (x: number) => 512 + x * unit;
+  const py = (y: number) => 512 - (y - FACE_Y) * unit;
+  let drawn = "";
+  const draw = (state: FaceState) => {
+    const key = Object.values(state).map((value) => value.toFixed(2)).join(",");
+    if (key === drawn) return;
+    drawn = key;
+    const c = canvas.getContext("2d");
+    if (!c) return;
+    c.clearRect(0, 0, 1024, 1024);
+    for (const side of [-1, 1]) {
+      const cx = side * 0.42;
+      const bottom = -0.06;
+      const half = 0.29;
+      const height = 0.42 * Math.max(0.04, state.open);
+      // eye white: flat lower edge, arched top; the top comes down when Bubi blinks
+      const white = new Path2D();
+      white.moveTo(px(cx - half), py(bottom));
+      white.bezierCurveTo(px(cx - half), py(bottom + height * 1.05), px(cx + half), py(bottom + height * 1.05), px(cx + half), py(bottom));
+      white.closePath();
+      c.fillStyle = "#ffffff";
+      c.fill(white);
+      if (state.open > 0.12) {
+        c.save();
+        c.clip(white);
+        // the iris sits low and towards the beak, like the drawing; the gaze moves it a little
+        const ix = cx - side * 0.07 + state.gazeX * 0.07;
+        const iy = bottom + 0.02 - state.gazeY * 0.04;
+        c.fillStyle = "#25b8a8";
+        c.beginPath();
+        c.ellipse(px(ix), py(iy), 0.2 * unit, 0.27 * unit, 0, 0, Math.PI * 2);
+        c.fill();
+        // the upper lid cuts a soft curve into the iris
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.ellipse(px(ix), py(bottom + height * 1.02), 0.25 * unit, Math.max(0.02, height * 0.3) * unit, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      } else {
+        // closed: a teal lash line
+        c.strokeStyle = "#25b8a8";
+        c.lineWidth = 0.03 * unit;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(px(cx - half * 0.8), py(bottom + 0.02));
+        c.quadraticCurveTo(px(cx), py(bottom - 0.05), px(cx + half * 0.8), py(bottom + 0.02));
+        c.stroke();
+      }
+      // brow: a thick teal arc, tilted by the mood
+      c.save();
+      c.translate(px(cx), py(0.43 + state.lift));
+      c.rotate(-side * state.brow * 0.9);
+      c.strokeStyle = "#25b8a8";
+      c.lineCap = "round";
+      c.lineWidth = 0.055 * unit;
+      c.beginPath();
+      c.moveTo(-0.19 * unit, 0.03 * unit);
+      c.quadraticCurveTo(0, -0.07 * unit, 0.19 * unit, 0.03 * unit);
+      c.stroke();
+      c.restore();
+      if (state.cheeks > 0.05) {
+        c.fillStyle = `rgba(242, 160, 160, ${0.45 * Math.min(1, state.cheeks)})`;
+        c.beginPath();
+        c.ellipse(px(cx + side * 0.05), py(-0.15), 0.13 * unit, 0.05 * unit, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    // beak: a small yellow dome
+    c.fillStyle = "#fdf0a2";
+    c.beginPath();
+    c.moveTo(px(-0.09), py(-0.17));
+    c.quadraticCurveTo(px(0), py(-0.07), px(0.09), py(-0.17));
+    c.closePath();
+    c.fill();
+    if (state.talk > 0.05) {
+      c.fillStyle = "#1a5f5a";
+      c.beginPath();
+      c.ellipse(px(0), py(-0.27), 0.08 * unit, Math.max(0.01, 0.06 * state.talk) * unit, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    texture.needsUpdate = true;
+  };
+  return { texture, draw };
+}
+
+/** Bell profile: a round top, then nearly straight sides that flare a little towards the hem. */
+function bellProfile() {
+  const points: THREE.Vector2[] = [];
+  for (let i = 0; i <= 14; i += 1) {
+    const a = (i / 14) * (Math.PI / 2);
+    points.push(new THREE.Vector2(Math.max(0.0001, Math.sin(a)), 0.12 + Math.cos(a) * (BELL_TOP - 0.12)));
+  }
+  for (let i = 1; i <= 6; i += 1) {
+    const t = i / 6;
+    points.push(new THREE.Vector2(1 + t * t * 0.04, 0.12 + (HEM - 0.12) * t));
+  }
+  // a thin rim at the hem, painted white like the outline in the drawing
+  points.push(new THREE.Vector2(1.045, HEM - 0.035));
+  points.push(new THREE.Vector2(0.97, HEM - 0.05));
+  // lathe faces point outwards when the profile runs from the bottom up
+  return points.reverse();
+}
+
 export function buildBubi() {
   const mat = (color: number, roughness = 0.38) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
-  const skin = mat(SKIN, 0.32);
+  const skin = mat(0xffffff, 0.32);
+  skin.vertexColors = true;
   skin.side = THREE.DoubleSide;
-  const limb = mat(LIMB);
-  const white = mat(0xffffff, 0.2);
-  const iris = mat(IRIS, 0.15);
-  const ink = mat(INK, 0.4);
+  const limb = mat(LIMB, 0.42);
 
   const root = new THREE.Group();
+  const figure = new THREE.Group();
+  figure.scale.setScalar(FIT);
+  figure.position.y = -1.2 - FEET * FIT;
+  root.add(figure);
   const body = new THREE.Group();
   const head = new THREE.Group();
   body.add(head);
-  root.add(body);
+  figure.add(body);
 
-  // dome whose lower edge is scalloped, like the drawn mascot
-  const dome = new THREE.SphereGeometry(1, 48, 30, 0, Math.PI * 2, 0, Math.PI * 0.66);
+  // the bell, with eight scallops hanging from its hem
+  const dome = new THREE.LatheGeometry(bellProfile(), 64);
   const position = dome.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(position.count * 3);
+  const skinColor = new THREE.Color(SKIN);
+  const rim = new THREE.Color(0xffffff);
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i);
     const y = position.getY(i);
     const z = position.getZ(i);
-    if (y > -0.05) continue;
-    const depth = Math.min(1, (-y - 0.05) / 0.4);
-    position.setY(i, y - depth * 0.17 * Math.abs(Math.sin(Math.atan2(x, z) * 5)));
+    const depth = THREE.MathUtils.clamp((0.05 - y) / (0.05 - HEM), 0, 1);
+    const scallop = Math.abs(Math.sin(Math.atan2(x, z) * 4));
+    position.setY(i, y - depth * depth * SCALLOP * scallop);
+    (y < HEM - 0.02 ? rim : skinColor).toArray(colors, i * 3);
   }
+  dome.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   dome.computeVertexNormals();
   head.add(new THREE.Mesh(dome, skin));
+  // the underside, a shade darker, so nothing shows through from below
+  const under = new THREE.Mesh(new THREE.CircleGeometry(0.98, 48), mat(LIMB, 0.6));
+  under.rotation.x = Math.PI / 2;
+  under.position.y = HEM + 0.02;
+  head.add(under);
 
-  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  shine.scale.set(1.6, 0.55, 0.3);
-  shine.position.set(0.28, 0.66, 0.72);
-  shine.rotation.z = -0.5;
-  head.add(shine);
+  // the face lives on a thin shell over the front of the bell
+  const face = faceTexture();
+  const front = dome.clone().toNonIndexed();
+  const fp = front.attributes.position as THREE.BufferAttribute;
+  const keep: number[] = [];
+  for (let i = 0; i < fp.count; i += 3) {
+    if (fp.getZ(i) > 0.15 && fp.getZ(i + 1) > 0.15 && fp.getZ(i + 2) > 0.15 && fp.getY(i) > HEM) {
+      for (let k = 0; k < 3; k += 1) keep.push(fp.getX(i + k) * 1.006, fp.getY(i + k), fp.getZ(i + k) * 1.006);
+    }
+  }
+  front.dispose();
+  const shell = new THREE.BufferGeometry();
+  shell.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3));
+  const uv: number[] = [];
+  for (let i = 0; i < keep.length; i += 3) uv.push(0.5 + keep[i]! / 2.2, 0.5 + (keep[i + 1]! - FACE_Y) / 2.2);
+  shell.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  shell.computeVertexNormals();
+  const faceMesh = new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ map: face.texture, emissive: 0xffffff, emissiveMap: face.texture, emissiveIntensity: 0.28, transparent: true, roughness: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  faceMesh.renderOrder = 1;
+  head.add(faceMesh);
 
-  const eyes: THREE.Group[] = [];
-  const pupils: THREE.Group[] = [];
-  const brows: THREE.Mesh[] = [];
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Group();
-    eye.position.set(side * 0.37, 0.1, 0.9);
-    eye.rotation.y = side * 0.33;
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 24), white);
-    ball.scale.set(1.05, 0.92, 0.42);
-    const pupil = new THREE.Group();
-    const color = new THREE.Mesh(new THREE.SphereGeometry(0.13, 28, 20), iris);
-    color.scale.set(1, 1.05, 0.4);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    dot.position.set(0.045, 0.05, 0.06);
-    pupil.add(color, dot);
-    pupil.position.z = 0.07;
-    eye.add(ball, pupil);
-    head.add(eye);
-    eyes.push(eye);
-    pupils.push(pupil);
-
-    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 12, 24, Math.PI * 0.62), mat(IRIS));
-    brow.geometry.rotateZ(Math.PI * 0.19);
-    brow.geometry.translate(0, -0.14, 0);
-    brow.position.set(side * 0.37, 0.4, 0.9);
-    brow.rotation.y = side * 0.35;
-    head.add(brow);
-    brows.push(brow);
+  // two glossy streaks at the top right, as in the drawing
+  for (const [x, y, size] of [[0.4, 0.84, 1], [0.6, 0.7, 0.45]] as const) {
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const height = (y - 0.12) / (BELL_TOP - 0.12);
+    const radius = Math.sqrt(Math.max(0, 1 - height * height));
+    shine.position.set(x, y, Math.sqrt(Math.max(0.01, radius * radius - x * x)) + 0.01);
+    shine.lookAt(shine.position.clone().multiplyScalar(2));
+    shine.rotateZ(-0.45);
+    shine.scale.set(1.7 * size, 0.5 * size, 0.25);
+    head.add(shine);
   }
 
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.11, 24), mat(BEAK, 0.5));
-  beak.position.set(0, -0.08, 1.0);
-  beak.scale.z = 0.6;
-  head.add(beak);
+  // these carry the expression; the face texture reads them every frame
+  const eyes = [-1, 1].map(() => new THREE.Group());
+  const pupils = [-1, 1].map(() => new THREE.Group());
+  const brows = [-1, 1].map(() => new THREE.Mesh());
+  const smile = new THREE.Mesh();
+  const mouth = new THREE.Mesh();
+  mouth.visible = false;
 
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 10, 24, Math.PI), ink);
-  smile.position.set(0, -0.2, 0.97);
-  head.add(smile);
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 14), ink);
-  mouth.position.set(0, -0.25, 0.95);
-  head.add(mouth);
-
+  // thin tentacle arms from under the bell, no hands
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.9, -0.12, 0.12);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.2, 6, 16), limb);
+    shoulder.position.set(side * 0.86, HEM + 0.04, 0.05);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 12), limb);
     upper.position.y = -0.16;
     const elbow = new THREE.Group();
     elbow.position.y = -0.31;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.092, 0.18, 6, 16), limb);
-    fore.position.y = -0.13;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 14), skin);
-    hand.position.y = -0.28;
-    elbow.add(fore, hand);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), limb);
+    fore.position.y = -0.14;
+    elbow.add(fore);
     shoulder.add(upper, elbow);
     body.add(shoulder);
     return { shoulder, elbow, side };
   });
 
+  // straight legs and red shoes floating a little below them, the mascot's signature look
   const legs = [-1, 1].map((side) => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.28, -0.45, 0);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.62, 16), limb);
-    leg.position.set(0, -0.29, 0);
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 16), mat(SHOE));
-    shoe.scale.set(1.25, 0.62, 1.35);
-    shoe.position.set(side * 0.03, -0.64, 0.08);
-    const lace = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 8, 20, Math.PI), white);
-    lace.position.set(side * 0.03, -0.58, 0.27);
-    hip.add(leg, shoe, lace);
-    root.add(hip);
+    hip.position.set(side * 0.22, HIP, 0);
+    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.24, LEG, 0.2, 3, 0.07), limb);
+    leg.position.y = -LEG / 2;
+    const stripe = new THREE.Mesh(new RoundedBoxGeometry(0.1, LEG * 0.86, 0.02, 2, 0.01), mat(SKIN, 0.4));
+    stripe.position.set(0.02 * side, -LEG / 2 - 0.02, 0.1);
+    const shoe = new THREE.Group();
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(SHOE, 0.45));
+    toe.scale.set(1.35, SHOE_H / 0.2, 1.05);
+    toe.position.x = side * 0.1;
+    const heel = new THREE.Mesh(new RoundedBoxGeometry(0.2, SHOE_H, 0.34, 2, 0.04), mat(SHOE, 0.45));
+    heel.position.set(-side * 0.04, SHOE_H / 2, 0);
+    shoe.add(toe, heel);
+    shoe.position.y = -LEG - GAP - SHOE_H;
+    hip.add(leg, stripe, shoe);
+    figure.add(hip);
     return hip;
   });
 
@@ -137,18 +273,18 @@ export function buildBubi() {
   root.add(shadow);
 
   const hem = Float32Array.from(position.array);
-  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem, frames: 0 };
+  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem, frames: 0, face, autoBlink: true, cheeks: 0 };
 }
 
-// the scalloped hem trails behind the body like jelly
+// the scalloped hem trails behind the body like jelly; the face is repainted from the expression objects
 export function wobble(rig: Rig, time: number, energy: number) {
   const position = rig.dome.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < position.count; i += 1) {
     const x = rig.hem[i * 3]!;
     const y = rig.hem[i * 3 + 1]!;
     const z = rig.hem[i * 3 + 2]!;
-    if (y > -0.05) continue;
-    const depth = Math.min(1, (-y - 0.05) / 0.55);
+    if (y > -0.1) continue;
+    const depth = Math.min(1, (-y - 0.1) / 0.5);
     const wave = Math.sin(time * 6 + Math.atan2(x, z) * 3) * (0.018 + energy) * depth;
     position.setXYZ(i, x * (1 + wave), y + wave * 0.6, z * (1 + wave));
   }
@@ -156,6 +292,18 @@ export function wobble(rig: Rig, time: number, energy: number) {
   // normals are the costly part; every third frame is indistinguishable
   rig.frames = (rig.frames + 1) % 3;
   if (rig.frames === 0) rig.dome.computeVertexNormals();
+  // the rooms do not drive a blink, so there Bubi blinks on its own
+  const phase = time % 3.7;
+  const blink = rig.autoBlink && phase < 0.16 ? Math.abs(1 - (phase / 0.16) * 2) : 1;
+  rig.face.draw({
+    open: Math.round(rig.eyes[0]!.scale.y * blink * 20) / 20,
+    gazeX: Math.round((rig.pupils[0]!.position.x / 0.055) * 10) / 10,
+    gazeY: Math.round((-rig.pupils[0]!.position.y / 0.045) * 10) / 10,
+    brow: Math.round(-rig.brows[0]!.rotation.z * 20) / 20,
+    lift: Math.round((rig.brows[0]!.position.y === 0 ? 0 : rig.brows[0]!.position.y - 0.4) * 50) / 50,
+    talk: rig.mouth.visible ? Math.round(Math.min(1, rig.mouth.scale.y) * 5) / 5 : 0,
+    cheeks: rig.cheeks,
+  });
 }
 
 export function apply(rig: Rig, pose: Pose) {
@@ -166,10 +314,10 @@ export function apply(rig: Rig, pose: Pose) {
   rig.root.position.x = pose.slide;
   rig.arms[0]!.shoulder.rotation.set(pose.leftForward, 0, -pose.leftRaise);
   rig.arms[1]!.shoulder.rotation.set(pose.rightForward, 0, pose.rightRaise);
-  rig.arms.forEach(({ elbow, side }) => { elbow.rotation.z = side * pose.elbow; });
+  rig.arms.forEach(({ elbow, side }) => { elbow.rotation.z = side * pose.elbow * 0.6; });
   rig.legs[0]!.rotation.set(pose.step, 0, -Math.max(0, pose.step) * 0.5);
   rig.legs[1]!.rotation.set(-pose.step, 0, Math.max(0, -pose.step) * 0.5);
-  rig.legs.forEach((leg) => { leg.position.y = -0.45 + pose.lift * 0.8; });
+  rig.legs.forEach((leg) => { leg.position.y = HIP + pose.lift * 0.8; });
   rig.shadow.scale.setScalar(Math.max(0.55, 1 - pose.lift * 0.9));
 }
 
@@ -212,6 +360,8 @@ export default function Bubi3D({ emotion, motion, playKey, speaking = false, onR
     sun.position.set(2.5, 3, 4);
     scene.add(sun);
     const rig = buildBubi();
+    // this view drives the blink itself
+    rig.autoBlink = false;
     scene.add(rig.root);
 
     const resize = () => {
@@ -298,6 +448,7 @@ export default function Bubi3D({ emotion, motion, playKey, speaking = false, onR
         brow.rotation.z = (index === 0 ? 1 : -1) * face.brow;
         brow.position.y = 0.4 + face.lift;
       });
+      rig.cheeks = Math.max(0, face.smile - 0.6) * 2.2;
       rig.smile.rotation.z = face.smile >= 0 ? Math.PI : 0;
       rig.smile.scale.set(1, Math.max(0.15, Math.abs(face.smile)), 1);
       const open = talking ? 0.35 + Math.abs(Math.sin(time * 11) * Math.sin(time * 4.3)) : 0;

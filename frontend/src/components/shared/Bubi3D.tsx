@@ -198,6 +198,8 @@ export default function Bubi3D({ emotion, motion, playKey, speaking = false, onR
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // the same tone map as the 3D rooms, so Bubi looks the same everywhere
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     element.appendChild(renderer.domElement);
 

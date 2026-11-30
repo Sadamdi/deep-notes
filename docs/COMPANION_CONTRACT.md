@@ -146,3 +146,20 @@ Same envelope as the rest of the API: `{ success: false, error: { code, message 
 - `POST /notebooks/:id/companion/teach-back`: pemain menjelaskan, maskot menilai dan membalas sebagai murid. Lihat [GAME_CONTRACT.md](GAME_CONTRACT.md).
 - `sourceIds` pada `/companion/explain` membatasi jawaban ke sumber acuan yang dipilih.
 - `GET /notebooks/:id/sources/:sourceId/visual?kind=mindmap` memberi data peta konsep (simpul dan garis) untuk panel visualisasi.
+
+
+## Visual tools (30 Nov 2026)
+
+A beat may carry `visual: { kind, title, items }` (optional, nullable). The AI picks the kind; the class draws it in 3D.
+
+| kind | items | drawn as |
+|---|---|---|
+| keyword | (none needed) | one big card with the title |
+| steps | 2-6 steps in order | blocks in a row, joined by arrows, appearing one by one |
+| compare | side A, side B | two pedestals that rise, A on the left and B on the right |
+| cycle | 3-6 stages | nodes on a ring with a pulse travelling round |
+| tree | parent, then parts | parent on top, parts hanging below on branches |
+| network | centre, then connected nodes | hub with spokes; packets travel along them |
+| number | one short value | a big number that counts up, title underneath |
+
+A malformed `visual` from the model is dropped (`null`); the lesson still plays.

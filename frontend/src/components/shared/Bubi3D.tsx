@@ -233,13 +233,14 @@ export function buildBubi() {
   // thin tentacle arms from under the bell, no hands
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.86, HEM + 0.04, 0.05);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 12), limb);
-    upper.position.y = -0.16;
+    shoulder.position.set(side * 0.9, HEM - 0.02, 0.06);
+    // long and thin like the drawing, reaching about halfway down the legs
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.4, 6, 12), limb);
+    upper.position.y = -0.22;
     const elbow = new THREE.Group();
-    elbow.position.y = -0.31;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), limb);
-    fore.position.y = -0.14;
+    elbow.position.y = -0.44;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.36, 6, 12), limb);
+    fore.position.y = -0.2;
     elbow.add(fore);
     shoulder.add(upper, elbow);
     body.add(shoulder);
@@ -270,13 +271,35 @@ export function buildBubi() {
     return hip;
   });
 
+  // a few short jellyfish tentacles under the bell, between the arms and the legs (the designer asked for a little more)
+  const tentacleSkin = mat(SKIN, 0.35);
+  const tentacles = [
+    { angle: 0.78, length: 0.62 }, { angle: -0.78, length: 0.62 },
+    { angle: 2.2, length: 0.7 }, { angle: -2.2, length: 0.7 },
+    { angle: Math.PI, length: 0.64 },
+  ].map(({ angle, length }, index) => {
+    const root = new THREE.Group();
+    root.position.set(Math.sin(angle) * 0.78, HEM + 0.02, Math.cos(angle) * 0.78);
+    root.rotation.y = angle;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, length * 0.45, 4, 10), tentacleSkin);
+    upper.position.y = -length * 0.25;
+    const joint = new THREE.Group();
+    joint.position.y = -length * 0.5;
+    const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, length * 0.4, 4, 10), tentacleSkin);
+    lower.position.y = -length * 0.22;
+    joint.add(lower);
+    root.add(upper, joint);
+    body.add(root);
+    return { root, joint, phase: index * 1.3 };
+  });
+
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.72, 40), new THREE.MeshBasicMaterial({ color: 0x143c49, transparent: true, opacity: 0.12, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -1.2;
   root.add(shadow);
 
   const hem = Float32Array.from(position.array);
-  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, shadow, dome, hem, frames: 0, face, autoBlink: true, cheeks: 0 };
+  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, tentacles, shadow, dome, hem, frames: 0, face, autoBlink: true, cheeks: 0 };
 }
 
 // the scalloped hem trails behind the body like jelly; the face is repainted from the expression objects
@@ -298,6 +321,11 @@ export function wobble(rig: Rig, time: number, energy: number) {
   // the rooms do not drive a blink, so there Bubi blinks on its own
   const phase = time % 3.7;
   const blink = rig.autoBlink && phase < 0.16 ? Math.abs(1 - (phase / 0.16) * 2) : 1;
+  // tentacles drift like a jellyfish, a bit more when Bubi moves
+  rig.tentacles.forEach(({ root, joint, phase }) => {
+    root.rotation.x = 0.42 + Math.sin(time * 2.2 + phase) * (0.12 + energy * 2);
+    joint.rotation.x = -0.25 + Math.sin(time * 2.2 + phase - 0.8) * (0.22 + energy * 3);
+  });
   rig.face.draw({
     open: Math.round(rig.eyes[0]!.scale.y * blink * 20) / 20,
     gazeX: Math.round((rig.pupils[0]!.position.x / 0.055) * 10) / 10,

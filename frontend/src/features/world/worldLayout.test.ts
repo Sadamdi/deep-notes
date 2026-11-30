@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampToRoom, nearestStation, OBSTACLES, pushOut, ROOM, standingPoint, stationHref, STATIONS } from "./worldLayout";
+import { clampToRoom, nearestStation, OBSTACLES, pushOut, ROOM, standingPoint, stationHref, STATIONS, stationTurn } from "./worldLayout";
 
 describe("workspace room layout", () => {
   it("lets every station be reached from its standing point", () => {
@@ -20,9 +20,17 @@ describe("workspace room layout", () => {
 
 describe("solid furniture", () => {
   it("pushes a walker out of furniture but leaves standing points free", () => {
-    const shelf = STATIONS[0]!;
-    const pushed = pushOut(shelf.x + 0.2, shelf.z + 0.1, OBSTACLES);
-    expect(Math.hypot(pushed.x - shelf.x, pushed.z - shelf.z)).toBeGreaterThanOrEqual(0.94);
+    // every piece of furniture: a walker dropped on it ends up outside, and pushing again changes nothing
+    for (const station of STATIONS) {
+      const pushed = pushOut(station.x + 0.2, station.z + 0.1, OBSTACLES);
+      expect(Math.hypot(pushed.x - station.x, pushed.z - station.z), station.key).toBeGreaterThan(0.3);
+      const again = pushOut(pushed.x, pushed.z, OBSTACLES);
+      expect(Math.hypot(again.x - pushed.x, again.z - pushed.z), station.key).toBeLessThan(1e-6);
+    }
+    // the wide board blocks its far end too, not just its middle
+    const board = STATIONS.find((station) => station.key === "class")!;
+    const end = pushOut(board.x + 0.95 * Math.cos(stationTurn(board)), board.z - 0.95 * Math.sin(stationTurn(board)), OBSTACLES);
+    expect(Math.hypot(end.x - board.x, end.z - board.z)).toBeGreaterThan(0.95);
     for (const station of STATIONS) {
       const point = standingPoint(station);
       expect(pushOut(point.x, point.z, OBSTACLES), station.key).toEqual(point);

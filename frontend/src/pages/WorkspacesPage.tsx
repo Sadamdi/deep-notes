@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState, PageTitle } from "@/components/shared/PageStates";
 import { WorkspaceCover } from "@/features/notebooks/WorkspaceCover";
+import { accessLabel } from "@/features/notebooks/WorkspaceAccess";
 import { useNotebooks } from "@/features/notebooks/queries";
 
 export function WorkspacesPage() {
@@ -25,7 +26,7 @@ export function WorkspacesPage() {
                 <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5"><Users aria-hidden="true" className="size-3.5" />{notebook.memberCount} anggota</span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5"><FileText aria-hidden="true" className="size-3.5" />{notebook.sourceCount} sumber</span>
-                  <span className="rounded-full bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground">{notebook.role}</span>
+                  <span className="rounded-full bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground">{notebook.role} · {accessLabel(notebook)}</span>
                 </div>
                 <Button asChild className="mt-auto w-full" variant="outline"><Link to={`/workspaces/${notebook.id}`}>Buka workspace<ArrowRight aria-hidden="true" /></Link></Button>
               </div>

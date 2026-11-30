@@ -1,5 +1,6 @@
 // Creates (or signs in to) the given demo accounts on the demo site and puts them in one shared workspace with
-// team-written material. RUN BY A PERSON: it creates real accounts. Run from anywhere:
+// team-written material. The workspace keeps its saved visibility. Review the material before publishing it.
+// RUN BY A PERSON: it creates real accounts. Run from anywhere:
 //
 //   node agents/tools/setup_demo_accounts.mjs --emails a@x.com,b@x.com,c@x.com --password <min 8 chars> --files <folder>
 //

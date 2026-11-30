@@ -14,6 +14,7 @@ export interface Db {
   query<T = Row>(sql: string, params?: unknown[]): Promise<T[]>;
   exec(sql: string): Promise<void>;
   close(): Promise<void>;
+  transaction<T>(run: (db: Pick<Db, "query">) => Promise<T>): Promise<T>;
 }
 
 function pgDb(connectionString: string): Db {
@@ -31,6 +32,24 @@ function pgDb(connectionString: string): Db {
       await pool.query(sql);
     },
     close: () => pool.end(),
+    async transaction<T>(run: (db: Pick<Db, "query">) => Promise<T>) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const result = await run({
+          async query<U>(sql: string, params?: unknown[]) {
+            return (await client.query(sql, params)).rows as U[];
+          },
+        });
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
   };
 }
 
@@ -48,6 +67,11 @@ export async function pgliteDb(dataDir?: string): Promise<Db> {
       await lite.exec(sql);
     },
     close: () => lite.close(),
+    transaction: (run) => lite.transaction((tx) => run({
+      async query<T>(sql: string, params?: unknown[]) {
+        return (await tx.query<T>(sql, params)).rows;
+      },
+    })),
   };
 }
 

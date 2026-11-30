@@ -1,8 +1,9 @@
 import type { Db } from "../db/index.js";
+import type { NotificationItem } from "@deep-notes/shared";
 
-export type NotificationKind = "friend_request" | "friend_accepted" | "workspace_member_added" | "join_request_decision";
+export type NotificationKind = NotificationItem["kind"];
 
-export async function createNotification(db: Db, input: {
+export async function createNotification(db: Pick<Db, "query">, input: {
   recipientId: string;
   actorId?: string | null;
   kind: NotificationKind;

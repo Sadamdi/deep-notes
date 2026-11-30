@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { StartGuide } from "@/features/feed/StartGuide";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpRight, BookOpenText, PenLine, Users } from "lucide-react";
@@ -85,6 +86,7 @@ export function FeedPage() {
           {scope !== "saved" && feed.hasNextPage && <Button aria-busy={feed.isFetchingNextPage} className="w-full" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()} variant="outline">{feed.isFetchingNextPage ? <BubiLoading label="Bubi sedang memuat unggahan…" variant="compact"/> : "Muat unggahan berikutnya"}</Button>}
         </div>
         <aside className="home-feed-sidebar min-w-0 space-y-4 xl:sticky xl:top-24">
+          {notebooks.data && <StartGuide notebooks={notebooks.data} />}
           <div className="home-resume-card relative isolate overflow-hidden rounded-3xl bg-navy p-5 text-white" data-reveal-card>
             <img alt="" className="home-resume-art pointer-events-none absolute bottom-[-2.5rem] right-[-1rem] z-0 w-[74%] opacity-25" src="/assets/bubi-idle.svg" />
             <div className="relative z-10">

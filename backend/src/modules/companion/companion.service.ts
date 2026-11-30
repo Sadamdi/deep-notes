@@ -8,6 +8,7 @@ import {
   type ExplainRequest,
   type Mascot,
   type Performance,
+  visualSchema,
 } from "@deep-notes/shared";
 import { z } from "zod";
 import { getAi } from "../../ai/index.js";
@@ -28,6 +29,8 @@ const llmBeat = z.object({
   emotion: emotionSchema.catch("idle"),
   animation: z.string().default(""),
   cite: z.number().int().nullable().optional(),
+  // a visual tool the model may call; anything malformed is dropped rather than failing the lesson
+  visual: z.unknown().optional(),
 });
 const llmPerformance = z.object({
   grounded: z.boolean(),
@@ -79,8 +82,13 @@ Susun penjelasan sebagai 3 sampai 6 "beats" pendek. Setiap beat punya:
 - "emotion": salah satu dari ${BUBI_EMOTIONS.join(", ")}.
 - "animation": salah satu dari ${ANIMATIONS.join(", ")}. Pilih yang cocok dengan isi beat (misalnya point_right saat merujuk potongan sumber, think saat bernalar, nod saat membenarkan).
 - "cite": nomor sumber [n] yang sedang dibahas pada beat itu, atau null.
+- "visual": ALAT VISUAL untuk papan 3D, atau null. Pilih satu "kind" yang paling cocok dengan isi beat:
+  keyword (satu istilah kunci), steps (proses berurutan, 2-6 item), compare (dua hal dibandingkan: item 1 vs item 2),
+  cycle (siklus berulang, 3-6 item), tree (item 1 induk, sisanya bagian), network (item 1 pusat, sisanya terhubung ke pusat),
+  number (item 1 angka atau nilai singkat). "title" maksimal 6 kata, tiap item maksimal 4 kata, semua diambil dari sumber.
+  Gunakan visual pada sebagian besar beat yang menjelaskan isi; beat salam atau pertanyaan penutup boleh null.
 Tambahkan "followUps": sampai 3 pertanyaan lanjutan yang masih bisa dijawab dari sumber.
-Format balasan JSON: {"grounded": boolean, "beats": [{"say": string, "emotion": string, "animation": string, "cite": number|null}], "citations": [{"n": number, "quote": string}], "followUps": [string]}`,
+Format balasan JSON: {"grounded": boolean, "beats": [{"say": string, "emotion": string, "animation": string, "cite": number|null, "visual": {"kind": string, "title": string, "items": [string]}|null}], "citations": [{"n": number, "quote": string}], "followUps": [string]}`,
     user: `SUMBER:\n${sourcesBlock(chunks)}\n\nPERTANYAAN: ${req.question}`,
     schema: llmPerformance,
   });
@@ -95,7 +103,8 @@ Format balasan JSON: {"grounded": boolean, "beats": [{"say": string, "emotion": 
   const beats: Beat[] = res.beats.map((b, index) => {
     const animation = (ANIMATIONS as readonly string[]).includes(b.animation) ? (b.animation as Beat["animation"]) : DEFAULT_ANIMATION_FOR_EMOTION[b.emotion];
     const at = b.cite == null ? -1 : order.indexOf(b.cite);
-    return { index, say: b.say.trim(), emotion: b.emotion, animation, citation: at >= 0 ? at : null, durationMs: estimateMs(b.say), voiceNoteId: null };
+    const visual = visualSchema.safeParse(b.visual);
+    return { index, say: b.say.trim(), emotion: b.emotion, animation, citation: at >= 0 ? at : null, durationMs: estimateMs(b.say), voiceNoteId: null, visual: visual.success ? visual.data : null };
   });
   return {
     id: newId(),
@@ -120,8 +129,8 @@ export function demoPerformance(scenario: "explain" | "notfound"): Performance {
     grounded: true,
     beats: [
       { index: 0, say: "Halo! Hari ini kita bahas topologi bintang.", emotion: "senang", animation: "wave", citation: null, durationMs: 2200, voiceNoteId: null },
-      { index: 1, say: "Di topologi bintang, semua perangkat tersambung ke satu switch di tengah.", emotion: "idle", animation: "write_on_board", citation: 0, durationMs: 3800, voiceNoteId: null },
-      { index: 2, say: "Kalau satu kabel putus, hanya satu perangkat yang terputus. Yang lain aman.", emotion: "senang", animation: "point_right", citation: 0, durationMs: 3600, voiceNoteId: null },
+      { index: 1, say: "Di topologi bintang, semua perangkat tersambung ke satu switch di tengah.", emotion: "idle", animation: "write_on_board", citation: 0, durationMs: 3800, voiceNoteId: null, visual: { kind: "network", title: "Topologi bintang", items: ["Switch", "Laptop", "Printer", "Server", "PC"] } },
+      { index: 2, say: "Kalau satu kabel putus, hanya satu perangkat yang terputus. Yang lain aman.", emotion: "senang", animation: "point_right", citation: 0, durationMs: 3600, voiceNoteId: null, visual: { kind: "compare", title: "Kabel putus vs switch rusak", items: ["Satu perangkat mati", "Semua jaringan mati"] } },
       { index: 3, say: "Tapi hati-hati: kalau switch-nya rusak, seluruh jaringan ikut mati.", emotion: "sedih", animation: "hold_magnifier", citation: 0, durationMs: 3400, voiceNoteId: null },
       { index: 4, say: "Nah, menurutmu kenapa switch pusat disebut titik kegagalan tunggal?", emotion: "antusias", animation: "lean_in", citation: null, durationMs: 3200, voiceNoteId: null },
     ],

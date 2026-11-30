@@ -74,7 +74,7 @@ export const fakeAi: AiProvider = {
         : opts.schema.parse({ grounded: false, answer: "", citations: [] });
     }
     const quote = best.text.slice(0, 50);
-    if (opts.system.includes('"items"')) {
+    if (opts.system.includes('"items"') && !opts.system.includes('"beats"')) {
       return opts.schema.parse({
         grounded: true,
         text: "Ringkasan dari sumber: " + best.text.slice(0, 100),

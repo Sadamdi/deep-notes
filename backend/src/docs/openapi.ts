@@ -24,7 +24,9 @@ function operation(e: Endpoint) {
     summary: e.summary,
     description: [e.feature ? `Feature ${e.feature}.` : "", e.role ? `Needs notebook role ${e.role} or higher.` : "", e.notes ?? ""].filter(Boolean).join(" "),
     ...(e.auth === false ? { security: [] } : { security: [{ sessionCookie: [] }] }),
-    parameters: params,
+    parameters: [...params, ...(e.query ?? []).map(({ name, required = false, schema }) => ({
+      name, in: "query", required, schema: schema ? toSchema(schema) : { type: "string" },
+    }))],
     ...(requestBody ? { requestBody } : {}),
     responses: {
       "200": {

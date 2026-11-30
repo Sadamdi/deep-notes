@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import {
   addMemberSchema,
+  editRequestDecisionParamsSchema,
+  worldPresenceUpdateSchema,
+  worldTabSchema,
+  type CreateNotebookInput,
+  type EditRequestState,
+  type WorldPose,
   changeRoleSchema,
   createDiscussionMessageSchema,
   createInviteSchema,
@@ -14,11 +20,11 @@ import {
   updateNotebookSchema,
 } from "@deep-notes/shared";
 import { Router } from "express";
-import { getDb } from "../../db/index.js";
+import { getDb, type Db } from "../../db/index.js";
 import { ok } from "../../lib/apiResponse.js";
 import { AppError } from "../../lib/errors.js";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
-import { notebookAccess, requireAuth } from "../../middleware/auth.js";
+import { notebookAccess, requireAuth, sharedMaterialAccess } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
 import { createNotification } from "../../lib/notifications.js";
 
@@ -28,12 +34,12 @@ notebookRoutes.use(requireAuth);
 export const MAX_NOTEBOOKS_PER_USER = 20;
 export const MAX_MEMBERS_PER_NOTEBOOK = 50;
 
-async function assertRoomForMember(notebookId: string): Promise<void> {
-  const c = await (await getDb()).query<{ n: number }>("SELECT count(*)::int AS n FROM notebook_members WHERE notebook_id = $1", [notebookId]);
+async function assertRoomForMember(notebookId: string, db?: Pick<Db, "query">): Promise<void> {
+  const c = await (db ?? await getDb()).query<{ n: number }>("SELECT count(*)::int AS n FROM notebook_members WHERE notebook_id = $1", [notebookId]);
   if (c[0]!.n >= MAX_MEMBERS_PER_NOTEBOOK) throw new AppError("CONFLICT", `A notebook can have at most ${MAX_MEMBERS_PER_NOTEBOOK} members`);
 }
 
-const FIELDS = `n.id, n.title, n.course, n.description, n.category, n.visibility, n.owner_id AS "ownerId", n.created_at AS "createdAt"`;
+const FIELDS = `n.id, n.title, n.course, n.description, n.category, n.visibility, n.public_edit AS "publicEdit", n.owner_id AS "ownerId", n.created_at AS "createdAt"`;
 
 const NOTE_FIELDS = `id, title, body, source_id AS "sourceId", page, created_at AS "createdAt", updated_at AS "updatedAt"`;
 
@@ -195,13 +201,13 @@ notebookRoutes.post(
   "/",
   validate("body", createNotebookSchema),
   asyncHandler(async (req, res) => {
-    const b = req.body as { title: string; course?: string; description?: string; category?: string; visibility?: string };
+    const b = req.body as CreateNotebookInput;
     const db = await getDb();
     const owned = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM notebooks WHERE owner_id = $1", [req.user!.id]);
     if (owned[0]!.n >= MAX_NOTEBOOKS_PER_USER) throw new AppError("CONFLICT", `You can own at most ${MAX_NOTEBOOKS_PER_USER} notebooks`);
     const rows = await db.query<{ id: string }>(
-      "INSERT INTO notebooks(title, course, description, category, visibility, owner_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
-      [b.title, b.course ?? null, b.description ?? null, b.category ?? null, b.visibility ?? "private", req.user!.id],
+      "INSERT INTO notebooks(title, course, description, category, visibility, owner_id, public_edit) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
+      [b.title, b.course ?? null, b.description ?? null, b.category ?? null, b.visibility ?? "private", req.user!.id, b.visibility === "public" && b.publicEdit === true],
     );
     const id = rows[0]!.id;
     await db.query("INSERT INTO notebook_members(notebook_id, user_id, role) VALUES ($1,$2,'owner')", [id, req.user!.id]);
@@ -227,10 +233,10 @@ notebookRoutes.get(
 
 notebookRoutes.get(
   "/:id",
-  notebookAccess("viewer"),
+  sharedMaterialAccess(),
   asyncHandler(async (req, res) => {
     const rows = await (await getDb()).query(`SELECT ${FIELDS} FROM notebooks n WHERE n.id = $1`, [req.member!.notebookId]);
-    res.json(ok({ ...rows[0], role: req.member!.role }));
+    res.json(ok({ ...rows[0], role: req.member!.role, isMember: req.member!.isMember }));
   }),
 );
 
@@ -240,7 +246,7 @@ notebookRoutes.patch(
   validate("body", updateNotebookSchema),
   asyncHandler(async (req, res) => {
     const b = req.body as Record<string, unknown>;
-    const cols: Record<string, string> = { title: "title", course: "course", description: "description", category: "category", visibility: "visibility" };
+    const cols: Record<string, string> = { title: "title", course: "course", description: "description", category: "category", visibility: "visibility", publicEdit: "public_edit" };
     const sets: string[] = [];
     const params: unknown[] = [];
     for (const [k, col] of Object.entries(cols)) {
@@ -252,7 +258,21 @@ notebookRoutes.patch(
     if (!sets.length) throw new AppError("VALIDATION", "Nothing to update");
     params.push(req.member!.notebookId);
     const db = await getDb();
-    await db.query(`UPDATE notebooks SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
+    await db.transaction(async (tx) => {
+      const [previous] = await tx.query<{ visibility: string; public_edit: boolean }>(
+        "SELECT visibility, public_edit FROM notebooks WHERE id = $1 FOR UPDATE", [req.member!.notebookId],
+      );
+      const [updated] = await tx.query<{ visibility: string; public_edit: boolean }>(
+        `UPDATE notebooks SET ${sets.join(", ")} WHERE id = $${params.length} RETURNING visibility, public_edit`, params,
+      );
+      if (!updated || !previous) throw new AppError("NOT_FOUND", "Notebook not found");
+      if (updated.visibility === "private" && updated.public_edit) {
+        await tx.query("UPDATE notebooks SET public_edit = false WHERE id = $1", [req.member!.notebookId]);
+      }
+      if (previous.visibility !== updated.visibility || previous.public_edit !== updated.public_edit) {
+        await tx.query("UPDATE join_requests SET status = 'closed', decided_at = now() WHERE notebook_id = $1 AND status = 'pending'", [req.member!.notebookId]);
+      }
+    });
     const rows = await db.query(`SELECT ${FIELDS} FROM notebooks n WHERE n.id = $1`, [req.member!.notebookId]);
     res.json(ok({ ...rows[0], role: "owner" }));
   }),
@@ -441,8 +461,15 @@ publicRoutes.get(
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
     const category = typeof req.query.category === "string" ? req.query.category.trim().slice(0, 60) : "";
-    const rows = await (await getDb()).query(
-      `SELECT ${FIELDS},
+    const cursor = typeof req.query.cursor === "string"
+      ? /^(\d{1,12}\.\d{6}):([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(req.query.cursor)
+      : null;
+    const paged = req.query.page === "1";
+    if (req.query.cursor !== undefined && !cursor) {
+      throw new AppError("VALIDATION", "Invalid workspace cursor");
+    }
+    const rows = await (await getDb()).query<{ id: string; sortTime: string }>(
+      `SELECT ${FIELDS}, extract(epoch FROM n.created_at)::numeric(18,6)::text AS "sortTime",
          (SELECT count(*)::int FROM notebook_members x WHERE x.notebook_id = n.id) AS "memberCount",
          (SELECT count(*)::int FROM sources s WHERE s.notebook_id = n.id) AS "sourceCount",
          EXISTS (SELECT 1 FROM notebook_members x WHERE x.notebook_id = n.id AND x.user_id = $1) AS "isMember"
@@ -450,10 +477,13 @@ publicRoutes.get(
        WHERE n.visibility = 'public'
          AND ($2 = '' OR n.title ILIKE '%' || $2 || '%' OR n.course ILIKE '%' || $2 || '%' OR n.description ILIKE '%' || $2 || '%')
          AND ($3 = '' OR n.category = $3)
-       ORDER BY n.created_at DESC LIMIT 50`,
-      [req.user!.id, q, category],
+         AND ($4::uuid IS NULL OR (n.created_at,n.id) < ('epoch'::timestamptz + ($5::numeric * interval '1 second'), $4::uuid))
+       ORDER BY n.created_at DESC, n.id DESC LIMIT 51`,
+      [req.user!.id, q, category, cursor?.[2] ?? null, cursor?.[1] ?? null],
     );
-    res.json(ok(rows));
+    const last = rows[49];
+    const items = rows.slice(0, 50).map(({ sortTime: _sortTime, ...row }) => row);
+    res.json(ok(paged ? { items, nextCursor: rows.length > 50 && last ? `${last.sortTime}:${last.id}` : null } : items));
   }),
 );
 
@@ -463,17 +493,122 @@ publicRoutes.post(
   asyncHandler(async (req, res) => {
     const db = await getDb();
     const id = String(req.params.id);
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new AppError("NOT_FOUND", "Public notebook not found");
-    const nb = await db.query("SELECT 1 FROM notebooks WHERE id = $1 AND visibility = 'public'", [id]);
-    if (!nb.length) throw new AppError("NOT_FOUND", "Public notebook not found");
-    const member = await db.query("SELECT 1 FROM notebook_members WHERE notebook_id = $1 AND user_id = $2", [id, req.user!.id]);
-    if (member.length) throw new AppError("CONFLICT", "Already a member");
-    await db.query(
-      `INSERT INTO join_requests(notebook_id, user_id, message) VALUES ($1,$2,$3)
-       ON CONFLICT (notebook_id, user_id) DO UPDATE SET status = 'pending', message = EXCLUDED.message, created_at = now()`,
-      [id, req.user!.id, (req.body as { message?: string }).message ?? null],
-    );
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new AppError("NOT_FOUND", "Public notebook not found");
+    await db.transaction(async (tx) => {
+      const nb = await tx.query("SELECT 1 FROM notebooks WHERE id = $1 AND visibility = 'public' FOR UPDATE", [id]);
+      if (!nb.length) throw new AppError("NOT_FOUND", "Public notebook not found");
+      const member = await tx.query("SELECT 1 FROM notebook_members WHERE notebook_id = $1 AND user_id = $2", [id, req.user!.id]);
+      if (member.length) throw new AppError("CONFLICT", "Already a member");
+      await tx.query(
+        `INSERT INTO join_requests(notebook_id, user_id, message) VALUES ($1,$2,$3)
+         ON CONFLICT (notebook_id, user_id) DO UPDATE SET status = 'pending', message = EXCLUDED.message,
+           created_at = now(), decided_at = NULL
+         WHERE join_requests.requested_role = 'viewer' AND join_requests.status <> 'pending'`,
+        [id, req.user!.id, (req.body as { message?: string }).message ?? null],
+      );
+    });
     res.status(201).json(ok({ status: "pending" }));
+  }),
+);
+
+async function getEditRequestState(db: Pick<Db, "query">, notebookId: string, userId: string): Promise<EditRequestState> {
+  const [request] = await db.query<{ status: EditRequestState["status"]; retryAt: Date | string | null }>(
+    `SELECT status, CASE WHEN status = 'rejected' AND decided_at + interval '24 hours' > now()
+       THEN decided_at + interval '24 hours' END AS "retryAt"
+     FROM join_requests WHERE notebook_id = $1 AND user_id = $2 AND requested_role = 'editor'`,
+    [notebookId, userId],
+  );
+  const status = request?.status ?? "none";
+  return { status, retryAt: request?.retryAt ? new Date(request.retryAt).toISOString() : null, canRequest: status !== "pending" && !request?.retryAt };
+}
+
+notebookRoutes.get(
+  "/:id/edit-request",
+  sharedMaterialAccess(),
+  asyncHandler(async (req, res) => {
+    const db = await getDb();
+    const [notebook] = await db.query<{ visibility: string; public_edit: boolean }>(
+      "SELECT visibility, public_edit FROM notebooks WHERE id = $1", [req.member!.notebookId],
+    );
+    const state = await getEditRequestState(db, req.member!.notebookId, req.user!.id);
+    res.json(ok({ ...state, canRequest: state.canRequest && notebook?.visibility === "public" && !notebook.public_edit && req.member!.role === "viewer" }));
+  }),
+);
+
+notebookRoutes.post(
+  "/:id/edit-request",
+  sharedMaterialAccess(),
+  validate("body", joinRequestSchema),
+  asyncHandler(async (req, res) => {
+    const notebookId = req.member!.notebookId;
+    const userId = req.user!.id;
+    const state = await (await getDb()).transaction(async (db) => {
+      const [notebook] = await db.query<{ title: string; owner_id: string; visibility: string; public_edit: boolean }>(
+        "SELECT title, owner_id, visibility, public_edit FROM notebooks WHERE id = $1 FOR UPDATE", [notebookId],
+      );
+      if (!notebook || notebook.visibility !== "public" || notebook.public_edit) {
+        throw new AppError("CONFLICT", "Only public read-only workspaces accept edit requests");
+      }
+      const [member] = await db.query<{ role: string }>("SELECT role FROM notebook_members WHERE notebook_id = $1 AND user_id = $2", [notebookId, userId]);
+      const current = await getEditRequestState(db, notebookId, userId);
+      if (member && member.role !== "viewer") return { ...current, canRequest: false };
+      if (!current.canRequest) return current;
+
+      await db.query(
+        `INSERT INTO join_requests(notebook_id, user_id, message, requested_role) VALUES ($1,$2,$3,'editor')
+         ON CONFLICT (notebook_id,user_id) DO UPDATE SET requested_role = 'editor', status = 'pending',
+           message = EXCLUDED.message, created_at = now(), decided_at = NULL`,
+        [notebookId, userId, req.body.message ?? null],
+      );
+      await createNotification(db, {
+        recipientId: notebook.owner_id, actorId: userId, kind: "workspace_edit_request",
+        title: "Permintaan akses edit", body: `${req.user!.name} meminta akses edit ke ${notebook.title}.`,
+        href: `/workspaces/${notebookId}/team#access-requests`,
+      });
+      return { status: "pending", canRequest: false, retryAt: null } satisfies EditRequestState;
+    });
+    res.json(ok(state));
+  }),
+);
+
+notebookRoutes.get(
+  "/:id/world/presence",
+  notebookAccess(),
+  asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const rows = await (await getDb()).query<{ userId: string; name: string; pose: WorldPose; ageMs: number }>(
+      `SELECT w.user_id AS "userId", u.name, w.pose,
+         GREATEST(0, floor(extract(epoch FROM now() - w.last_seen_at) * 1000))::int AS "ageMs"
+       FROM world_presence w JOIN users u ON u.id = w.user_id
+       WHERE w.notebook_id = $1 AND w.user_id <> $2 AND w.last_seen_at > now() - interval '15 seconds'`,
+      [req.member!.notebookId, req.user!.id],
+    );
+    res.json(ok({ players: rows.map(({ pose, ...player }) => ({ ...pose, ...player })) }));
+  }),
+);
+
+notebookRoutes.put(
+  "/:id/world/presence",
+  notebookAccess(),
+  validate("body", worldPresenceUpdateSchema),
+  asyncHandler(async (req, res) => {
+    await (await getDb()).query(
+      `INSERT INTO world_presence(notebook_id,user_id,tab_id,pose)
+       SELECT notebook_id,user_id,$3,$4 FROM notebook_members WHERE notebook_id = $1 AND user_id = $2
+       ON CONFLICT (notebook_id,user_id) DO UPDATE SET tab_id = EXCLUDED.tab_id, pose = EXCLUDED.pose, last_seen_at = now()`,
+      [req.member!.notebookId, req.user!.id, req.body.tabId, JSON.stringify(req.body.pose)],
+    );
+    res.json(ok({ present: true }));
+  }),
+);
+
+notebookRoutes.delete(
+  "/:id/world/presence",
+  notebookAccess(),
+  validate("query", worldTabSchema),
+  asyncHandler(async (req, res) => {
+    await (await getDb()).query("DELETE FROM world_presence WHERE notebook_id = $1 AND user_id = $2 AND tab_id = $3", [req.member!.notebookId, req.user!.id, req.query.tabId]);
+    res.json(ok({ present: false }));
   }),
 );
 
@@ -482,7 +617,7 @@ notebookRoutes.get(
   notebookAccess("owner"),
   asyncHandler(async (req, res) => {
     const rows = await (await getDb()).query(
-      `SELECT u.id AS "userId", u.name, u.email, j.message, j.created_at AS "createdAt"
+      `SELECT u.id AS "userId", u.name, u.email, j.message, j.requested_role AS "requestedRole", j.created_at AS "createdAt"
        FROM join_requests j JOIN users u ON u.id = j.user_id WHERE j.notebook_id = $1 AND j.status = 'pending' ORDER BY j.created_at`,
       [req.member!.notebookId],
     );
@@ -493,29 +628,39 @@ notebookRoutes.get(
 notebookRoutes.post(
   "/:id/join-requests/:userId/:decision",
   notebookAccess("owner"),
+  validate("params", editRequestDecisionParamsSchema),
   asyncHandler(async (req, res) => {
-    const decision = req.params.decision;
-    if (decision !== "approve" && decision !== "reject") throw new AppError("VALIDATION", "Decision must be approve or reject");
-    const db = await getDb();
-    const r = await db.query(
-      "UPDATE join_requests SET status = $1 WHERE notebook_id = $2 AND user_id = $3 AND status = 'pending' RETURNING user_id",
-      [decision === "approve" ? "approved" : "rejected", req.member!.notebookId, req.params.userId],
-    );
-    if (!r.length) throw new AppError("NOT_FOUND", "No pending request");
-    if (decision === "approve") {
-      await assertRoomForMember(req.member!.notebookId);
-      await db.query(
-        "INSERT INTO notebook_members(notebook_id, user_id, role) VALUES ($1,$2,'viewer') ON CONFLICT DO NOTHING",
-        [req.member!.notebookId, req.params.userId],
+    const notebookId = req.member!.notebookId;
+    const userId = String(req.params.userId);
+    const desired = req.params.decision === "approve" ? "approved" : "rejected";
+    const status = await (await getDb()).transaction(async (db) => {
+      const [notebook] = await db.query<{ title: string }>("SELECT title FROM notebooks WHERE id = $1 FOR UPDATE", [notebookId]);
+      const [request] = await db.query<{ status: string; requested_role: "viewer" | "editor" }>(
+        "SELECT status, requested_role FROM join_requests WHERE notebook_id = $1 AND user_id = $2", [notebookId, userId],
       );
-    }
-    const notebook = await db.query<{ title: string }>("SELECT title FROM notebooks WHERE id = $1", [req.member!.notebookId]);
-    await createNotification(db, {
-      recipientId: String(req.params.userId), actorId: req.user!.id, kind: "join_request_decision",
-      title: decision === "approve" ? "Permintaan bergabung diterima" : "Permintaan bergabung ditolak",
-      body: `Permintaanmu ke ${notebook[0]?.title ?? "workspace"} ${decision === "approve" ? "diterima" : "ditolak"}.`,
-      href: decision === "approve" ? `/workspaces/${req.member!.notebookId}` : "/discover",
+      if (!request || !notebook) throw new AppError("NOT_FOUND", "No request");
+      if (request.status !== "pending") return request.status;
+
+      if (desired === "approved") {
+        const existing = await db.query("SELECT 1 FROM notebook_members WHERE notebook_id = $1 AND user_id = $2", [notebookId, userId]);
+        if (!existing.length) await assertRoomForMember(notebookId, db);
+        await db.query(
+          `INSERT INTO notebook_members(notebook_id,user_id,role) VALUES ($1,$2,$3)
+           ON CONFLICT (notebook_id,user_id) DO UPDATE SET role = 'editor'
+           WHERE notebook_members.role = 'viewer' AND EXCLUDED.role = 'editor'`,
+          [notebookId, userId, request.requested_role],
+        );
+      }
+      await db.query("UPDATE join_requests SET status = $3, decided_at = now() WHERE notebook_id = $1 AND user_id = $2", [notebookId, userId, desired]);
+      const action = request.requested_role === "editor" ? "akses edit" : "bergabung";
+      const result = desired === "approved" ? "disetujui" : "ditolak";
+      await createNotification(db, {
+        recipientId: userId, actorId: req.user!.id, kind: "join_request_decision",
+        title: `Permintaan ${action} ${result}`, body: `Permintaanmu ke ${notebook.title} ${result}.`,
+        href: `/workspaces/${notebookId}`,
+      });
+      return desired;
     });
-    res.json(ok({ userId: req.params.userId, status: decision === "approve" ? "approved" : "rejected" }));
+    res.json(ok({ userId, status }));
   }),
 );

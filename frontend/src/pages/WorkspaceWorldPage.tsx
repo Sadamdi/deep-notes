@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
-import { Footprints, Maximize2, Minimize2, RotateCcw, RotateCw, X } from "lucide-react";
+import { Compass, Footprints, Maximize2, Minimize2, RotateCcw, RotateCw, X } from "lucide-react";
 import type { DiscussionResponse, GameSession, GroupContributions, KnowledgeGaps, NotebookMember, WorkspaceNoteResponse } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, PageTitle } from "@/components/shared/PageStates";
@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { BookReader } from "@/features/world/BookReader";
 import { RoomScreen } from "@/features/world/RoomScreen";
 import { suggestStudy } from "@/features/world/recommend";
+import { TOUR_DONE_KEY, WorldTour } from "@/features/world/WorldTour";
 
 const WorldScene = lazy(() => import("@/features/world/WorldScene"));
 const LessonStage = lazy(() => import("@/features/world/LessonStage"));
@@ -40,6 +41,8 @@ export function WorkspaceWorldPage() {
   const handle = useRef<WorldHandle | null>(null);
   const [panel, setPanel] = useState<Station | null>(null);
   const [wide, setWide] = useState(false);
+  // the tour starts by itself on the first visit, and can be replayed from the corner button
+  const [touring, setTouring] = useState(() => typeof localStorage !== "undefined" && !localStorage.getItem(TOUR_DONE_KEY));
 
   // full screen is a fixed layer (dialogs keep working); the browser's own full screen is added where allowed
   const toggleWide = () => {
@@ -122,30 +125,32 @@ export function WorkspaceWorldPage() {
       ) : (
         <div data-world className={wide ? "fixed inset-0 z-50 bg-secondary" : "relative h-[68vh] min-h-96 overflow-hidden rounded-3xl border"}>
           <Suspense fallback={<LoadingState label="Membangun ruangan…" />}>
-            <WorldScene content={content} follow={follow} onPick={pick} friends={friends} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} />
+            <WorldScene content={content} follow={follow} onPick={pick} friends={friends} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} screenStatus={starting ? "Menyusun soal…" : gameError ? "Coba lagi" : ""} />
           </Suspense>
           <Button className="absolute left-3 top-3 z-10" onClick={toggleWide} size="sm" type="button" variant="outline">{wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{wide ? "Kecilkan" : "Layar penuh"}</Button>
-          {wide && (
+          {touring && !lesson && !screen && <WorldTour onDone={() => setTouring(false)} onShow={(station) => { setPanel(null); setPicked(""); if (station) handle.current?.focus(station); else handle.current?.leave(); }} />}
+          {wide && !touring && (
             <nav aria-label="Pergi ke" className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap justify-center gap-2">
               {STATIONS.map((station) => <Button key={station.key} onClick={() => open(station)} size="sm" type="button" variant="outline">{station.label}</Button>)}
             </nav>
           )}
           <div className="absolute right-3 top-3 z-10 flex gap-2">
+            <Button onClick={() => setTouring(true)} size="sm" type="button" variant="outline"><Compass aria-hidden="true" />Tur singkat</Button>
             <Button aria-label="Putar kamera ke kiri" onClick={(event) => event.currentTarget.closest("[data-world]")?.querySelector("canvas")?.parentElement?.dispatchEvent(new CustomEvent("world-rotate", { detail: 0.6 }))} size="icon" type="button" variant="outline"><RotateCcw aria-hidden="true" /></Button>
             <Button aria-label="Putar kamera ke kanan" onClick={(event) => event.currentTarget.closest("[data-world]")?.querySelector("canvas")?.parentElement?.dispatchEvent(new CustomEvent("world-rotate", { detail: -0.6 }))} size="icon" type="button" variant="outline"><RotateCw aria-hidden="true" /></Button>
           </div>
           {panel && !screen && (
             <div aria-label={panel.label} className={`world-room absolute inset-x-2 ${wide ? "bottom-16" : "bottom-3"} z-10 mx-auto flex w-fit max-w-[95%] flex-wrap items-center justify-center gap-2 rounded-full border-2 border-white/70 bg-navy/90 px-4 py-2 text-sm text-white shadow-xl`} role="region">
               <strong>{panel.label}</strong>
-              <span className="text-white/80">{panel.key === "learn" ? "Klik sebuah buku untuk membacanya" : panel.key === "game" ? (starting ? "Menyiapkan sesi…" : "Klik kubus permainan") : panel.hint}</span>
-              {panel.key === "game" && <Button disabled={starting} onClick={() => void startGame()} size="sm" type="button" variant="secondary">Pilihan Bubi</Button>}
+              <span className="text-white/80">{panel.key === "learn" ? "Klik sebuah buku untuk membacanya" : panel.key === "game" ? (starting ? "Bubi menyusun soal dari materimu…" : "Geser layar, lalu klik untuk main") : panel.hint}</span>
+              {panel.key === "game" && <><Button aria-label="Game sebelumnya" onClick={() => handle.current?.swipe(-1)} size="icon-sm" type="button" variant="secondary">‹</Button><Button aria-label="Game berikutnya" onClick={() => handle.current?.swipe(1)} size="icon-sm" type="button" variant="secondary">›</Button><Button disabled={starting} onClick={() => void startGame()} size="sm" type="button" variant="secondary">Pilihan Bubi</Button></>}
               {panel.key !== "game" && <Button onClick={() => setScreen({ href: stationHref(notebookId, panel), title: panel.label })} size="sm" type="button" variant="secondary">{panel.key === "learn" ? "Unggah materi" : "Buka layar"}</Button>}
               <Button aria-label="Kembali ke ruangan" onClick={leave} size="icon" type="button" variant="ghost"><X aria-hidden="true" /></Button>
               {gameError && <span className="w-full text-center text-warning" role="alert">{gameError}</span>}
             </div>
           )}
           {panel?.key === "learn" && picked && pickedTitle && <BookReader notebookId={notebookId} onClose={() => setPicked("")} sourceId={picked} title={pickedTitle} />}
-          {screen && <RoomScreen href={screen.href} onClose={() => setScreen(null)} title={screen.title} />}
+          {screen && <RoomScreen fromMonitor={screen.title === "Arena game"} href={screen.href} onClose={() => { setScreen(null); handle.current?.surface(); }} title={screen.title} />}
         </div>
       )}
       <div aria-live="polite" className="flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3">

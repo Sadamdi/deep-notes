@@ -14,6 +14,7 @@ import { ApiRequestError } from "@/lib/api";
 import { REACTION_FOR_EVENT, type Citation, type SourceResponse } from "@deep-notes/shared";
 import { BubiMascot } from "@/components/shared/BubiMascot";
 import { InviteWorkspaceDialog } from "@/features/notebooks/InviteWorkspaceDialog";
+import { accessLabel, RequestWorkspaceEdit, WorkspaceAccessSettings } from "@/features/notebooks/WorkspaceAccess";
 import { WorkspaceTabs } from "@/components/shared/WorkspaceTabs";
 
 export function WorkspacePage() {
@@ -47,22 +48,25 @@ export function WorkspacePage() {
   const currentNotebook = notebook.data;
   const currentSources = sources.data;
   const selectedSource = currentSources.find((source) => source.id === selectedSourceId) ?? currentSources.find((source) => source.status === "ready");
+  const isMember = currentNotebook.isMember !== false;
   const canUpload = currentNotebook.role === "owner" || currentNotebook.role === "editor";
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <Link className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground" to="/workspaces"><ArrowLeft aria-hidden="true" className="size-3.5" />Workspace saya</Link>
+          <Link className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground" to={isMember ? "/workspaces" : "/discover"}><ArrowLeft aria-hidden="true" className="size-3.5" />{isMember ? "Workspace saya" : "Jelajah"}</Link>
           <h1 className="mt-2 max-w-3xl break-words text-2xl font-bold tracking-tight text-navy sm:text-3xl">{currentNotebook.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{currentNotebook.course || "Ruang belajar kelompok"} · {currentSources.length} sumber</p>
+          <p className="mt-1 text-sm text-muted-foreground">{currentNotebook.course || "Ruang belajar kelompok"} · {currentSources.length} sumber · {accessLabel(currentNotebook)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {currentNotebook.role === "owner" && <InviteWorkspaceDialog notebookId={notebookId} />}
-          <Button asChild><Link to={`/game/${notebookId}`}><Gamepad2 aria-hidden="true" />Mulai game</Link></Button>
+          {isMember && <Button asChild><Link to={`/game/${notebookId}`}><Gamepad2 aria-hidden="true" />Mulai game</Link></Button>}
         </div>
       </div>
-      <WorkspaceTabs notebookId={notebookId} />
+      {isMember && <WorkspaceTabs notebookId={notebookId} />}
+      {currentNotebook.role === "owner" && <WorkspaceAccessSettings key={notebookId} notebook={currentNotebook}/>}
+      {currentNotebook.visibility === "public" && !currentNotebook.publicEdit && currentNotebook.role === "viewer" && <RequestWorkspaceEdit key={notebookId} notebookId={notebookId}/>}
 
       {readySourceNotice && <div className="flex items-center gap-3 rounded-2xl bg-secondary/70 p-3" role="status">
         <BubiMascot {...REACTION_FOR_EVENT.new_source_ready} animationKey={readySourceNotice.id} className="h-14 w-auto" decorative />
@@ -73,11 +77,11 @@ export function WorkspacePage() {
         <section className="workspace-learning-panel min-w-0 space-y-4 rounded-3xl border bg-card p-4 sm:p-5" aria-labelledby="workspace-sources-title" data-reveal-card>
           <div className="flex items-center justify-between gap-2"><h2 className="font-bold text-navy" id="workspace-sources-title">Sumber</h2><span className="text-xs text-muted-foreground">{currentSources.length}/40</span></div>
           <SourceUploader canUpload={canUpload} notebookId={notebookId} />
-          <SourceList canDeleteSource={(source) => currentNotebook.role === "owner" || source.uploadedBy === currentUser.data?.id} notebookId={notebookId} onSelect={(source) => setSelectedSourceId(source.id)} selectedId={selectedSource?.id} sources={currentSources} />
-          {selectedSource?.status === "ready" && <Button asChild className="w-full" variant="outline"><Link to={`/workspaces/${notebookId}/sources/${selectedSource.id}/map`}><Network aria-hidden="true"/>Peta konsep sumber ini</Link></Button>}
+          <SourceList canDeleteSource={(source) => canUpload && (currentNotebook.role === "owner" || source.uploadedBy === currentUser.data?.id)} notebookId={notebookId} onSelect={(source) => setSelectedSourceId(source.id)} selectedId={selectedSource?.id} sources={currentSources} />
+          {isMember && selectedSource?.status === "ready" && <Button asChild className="w-full" variant="outline"><Link to={`/workspaces/${notebookId}/sources/${selectedSource.id}/map`}><Network aria-hidden="true"/>Peta konsep sumber ini</Link></Button>}
         </section>
         <section className="workspace-learning-panel min-w-0 rounded-3xl border bg-card p-4 sm:p-6" aria-label="Panel belajar" data-reveal-card>
-          <AskPanel notebookId={notebookId} onCitationSelect={setCitation} sources={currentSources} />
+          {isMember ? <AskPanel notebookId={notebookId} onCitationSelect={setCitation} sources={currentSources} /> : <><h2 className="font-bold text-navy">Materi publik</h2><p className="mt-2 text-sm text-muted-foreground">Pilih sumber untuk membaca. Belajar dengan Bubi dan aktivitas kelompok tersedia untuk anggota.</p></>}
         </section>
         <div className="workspace-learning-panel min-w-0" data-reveal-card>{citation ? <CitationPreviewPanel citation={citation} notebookId={notebookId} /> : <SourcePreviewPanel notebookId={notebookId} source={selectedSource} />}</div>
       </div>

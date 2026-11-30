@@ -5,6 +5,7 @@ import { BookOpenText, Calculator, Languages, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { accessLabel, accessMode, accessPayload, WorkspaceAccessChoices } from "./WorkspaceAccess";
 import { Textarea } from "@/components/ui/textarea";
 
 const categories = ["Informatika", "Matematika", "Bahasa", "Lainnya"] as const;
@@ -15,10 +16,11 @@ export function CreateNotebookForm({ onSubmit, isSubmitting = false }: { onSubmi
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<CreateNotebookInput>({
     resolver: zodResolver(createNotebookSchema),
-    defaultValues: { title: "", course: "", description: "", category: categories[0], visibility: "private" },
+    defaultValues: { title: "", course: "", description: "", category: categories[0], visibility: "private", publicEdit: false },
   });
   const preview = watch();
   const CategoryIcon = categoryIcons[preview.category as keyof typeof categoryIcons] ?? Sparkles;
@@ -58,19 +60,11 @@ export function CreateNotebookForm({ onSubmit, isSubmitting = false }: { onSubmi
           <Textarea id="workspace-description" maxLength={500} placeholder="Catatan, slide, dan bank soal untuk UTS" {...register("description")} />
           {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
         </div>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold">Siapa yang bisa menemukan workspace ini?</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="cursor-pointer rounded-2xl border bg-muted/40 p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary/60">
-              <span className="flex items-center gap-2 font-semibold"><input className="accent-primary" type="radio" value="private" {...register("visibility")} />Privat</span>
-              <span className="mt-1 block pl-6 text-xs text-muted-foreground">Hanya anggota yang diundang.</span>
-            </label>
-            <label className="cursor-pointer rounded-2xl border bg-muted/40 p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary/60">
-              <span className="flex items-center gap-2 font-semibold"><input className="accent-primary" type="radio" value="public" {...register("visibility")} />Publik</span>
-              <span className="mt-1 block pl-6 text-xs text-muted-foreground">Bisa ditemukan dan diminta untuk bergabung.</span>
-            </label>
-          </div>
-        </fieldset>
+        <WorkspaceAccessChoices value={accessMode(preview)} onChange={(value) => {
+          const access = accessPayload(value);
+          setValue("visibility", access.visibility);
+          setValue("publicEdit", access.publicEdit);
+        }}/>
         <div className="flex justify-end border-t pt-4">
           <Button disabled={isSubmitting} type="submit">{isSubmitting ? "Membuat workspace…" : "Buat workspace"}</Button>
         </div>
@@ -86,7 +80,7 @@ export function CreateNotebookForm({ onSubmit, isSubmitting = false }: { onSubmi
           </div>
           <div className="p-4">
             <p className="truncate font-bold text-navy">{preview.title?.trim() || "Judul workspace"}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{preview.category} · {preview.visibility === "public" ? "Publik" : "Privat"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{preview.category} · {accessLabel(preview)}</p>
             <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">{preview.description?.trim() || "Deskripsi singkat workspace akan muncul di sini."}</p>
           </div>
         </div>

@@ -1,15 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import type { SourceResponse } from "@deep-notes/shared";
+import { useState } from "react";
 import { LoadingState } from "@/components/shared/PageStates";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 
 export function SourcePreviewPanel({ notebookId, source }: { notebookId: string; source: SourceResponse | undefined }) {
   const sourceId = source?.id;
-  const canPreviewPage = source?.status === "ready" && Boolean(source.pageCount);
+  const [selection, setSelection] = useState<{ id: string; page: number }>();
+  const page = sourceId === selection?.id ? selection?.page ?? 1 : 1;
+  const canPreviewPage = Boolean(source?.pageCount);
   const firstPage = useQuery({
-    queryKey: ["notebooks", notebookId, "sources", sourceId, "page", 1],
-    queryFn: () => api<{ page: number; text: string }>(`/notebooks/${notebookId}/sources/${sourceId}/pages/1`),
-    enabled: Boolean(sourceId && canPreviewPage),
+    queryKey: ["notebooks", notebookId, "sources", sourceId, canPreviewPage ? page : "text"],
+    queryFn: () => api<{ text: string }>(`/notebooks/${notebookId}/sources/${sourceId}/${canPreviewPage ? `pages/${page}` : "text"}`),
+    enabled: Boolean(sourceId && source?.status === "ready"),
   });
 
   if (!source) {
@@ -24,9 +28,12 @@ export function SourcePreviewPanel({ notebookId, source }: { notebookId: string;
       <div className="mt-4 flex-1 rounded-xl bg-muted/60 p-4">
         {source.status === "processing" && <p className="text-sm leading-6 text-muted-foreground">Materi sedang dibaca. Pratinjau akan muncul setelah statusnya siap.</p>}
         {source.status === "failed" && <p className="text-sm leading-6 text-destructive">Materi belum bisa dipakai. {source.error}</p>}
-        {source.status === "ready" && canPreviewPage && firstPage.isPending && <LoadingState label="Membuka halaman pertama…" />}
-        {source.status === "ready" && canPreviewPage && firstPage.data && <><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Halaman 1</p><p className="max-h-72 overflow-y-auto whitespace-pre-wrap text-sm leading-6">{firstPage.data.text}</p></>}
-        {source.status === "ready" && !canPreviewPage && <p className="text-sm leading-6 text-muted-foreground">Materi teks siap digunakan sebagai acuan. Pratinjau bagian lengkap dapat dibuka lewat sitasi jawaban.</p>}
+        {source.status === "ready" && firstPage.isPending && <LoadingState label="Membuka materi…" />}
+        {source.status === "ready" && firstPage.data && <><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{canPreviewPage ? `Halaman ${page}` : "Teks materi"}</p><p className="max-h-72 overflow-y-auto whitespace-pre-wrap text-sm leading-6">{firstPage.data.text}</p></>}
+        {source.status === "ready" && canPreviewPage && (source.pageCount ?? 0) > 1 && <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={page <= 1} onClick={() => setSelection({ id: source.id, page: page - 1 })} size="sm" variant="outline">Sebelumnya</Button>
+          <Button disabled={page >= (source.pageCount ?? 0)} onClick={() => setSelection({ id: source.id, page: page + 1 })} size="sm" variant="outline">Berikutnya</Button>
+        </div>}
         {firstPage.isError && <p className="text-sm leading-6 text-muted-foreground">Pratinjau halaman belum tersedia. Sumber tetap dapat dipakai jika statusnya siap.</p>}
       </div>
     </section>

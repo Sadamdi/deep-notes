@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 import { Compass, Footprints, Maximize2, Minimize2, RotateCcw, RotateCw, X } from "lucide-react";
-import type { DiscussionResponse, GameSession, GroupContributions, KnowledgeGaps, NotebookMember, WorkspaceNoteResponse } from "@deep-notes/shared";
+import type { DiscussionResponse, GameSession, GroupContributions, KnowledgeGaps, WorkspaceNoteResponse } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, PageTitle } from "@/components/shared/PageStates";
 import { WorkspaceTabs } from "@/components/shared/WorkspaceTabs";
@@ -10,6 +10,7 @@ import { useAuthMe } from "@/features/auth/useAuth";
 import { useNotebook, useSources } from "@/features/notebooks/queries";
 import type { WorldHandle } from "@/features/world/WorldScene";
 import { stationHref, STATIONS, type Station } from "@/features/world/worldLayout";
+import { useWorldPresence } from "@/features/world/useWorldPresence";
 import { api } from "@/lib/api";
 import { BookReader } from "@/features/world/BookReader";
 import { RoomScreen } from "@/features/world/RoomScreen";
@@ -29,12 +30,11 @@ export function WorkspaceWorldPage() {
   const talk = useQuery({ queryKey: ["notebooks", notebookId, "room", "discussion"], queryFn: () => api<DiscussionResponse>(`/notebooks/${notebookId}/discussion`), enabled: Boolean(notebookId) });
   const contributions = useQuery({ queryKey: ["notebooks", notebookId, "room", "contributions"], queryFn: () => api<GroupContributions>(`/notebooks/${notebookId}/contributions`), enabled: Boolean(notebookId) });
   const [picked, setPicked] = useState("");
-  const [lesson, setLesson] = useState(false);
+  const [lesson, setLesson] = useState<Station | null>(null);
   const [screen, setScreen] = useState<{ href: string; title: string } | null>(null);
   const [gameError, setGameError] = useState("");
   const [starting, setStarting] = useState(false);
   const gaps = useQuery({ queryKey: ["notebooks", notebookId, "gaps"], queryFn: () => api<KnowledgeGaps>(`/notebooks/${notebookId}/gaps`), enabled: Boolean(notebookId) });
-  const members = useQuery({ queryKey: ["notebooks", notebookId, "members"], queryFn: () => api<NotebookMember[]>(`/notebooks/${notebookId}/members`), enabled: Boolean(notebookId) });
   const [near, setNear] = useState<Station | null>(null);
   const [follow, setFollow] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -59,9 +59,11 @@ export function WorkspaceWorldPage() {
     return () => { document.removeEventListener("fullscreenchange", sync); window.removeEventListener("keydown", escape); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
   }, []);
 
-  if (notebook.isPending || members.isPending) return <LoadingState label="Menyiapkan ruang 3D…" />;
+  const presence = useWorldPresence(notebookId, Boolean(auth.data && notebook.data && notebook.data.isMember !== false && !failed));
+
+  if (notebook.data?.isMember === false) return <ErrorState message="Ruang 3D tersedia untuk anggota workspace." />;
+  if (notebook.isPending || auth.isPending) return <LoadingState label="Menyiapkan ruang 3D…" />;
   if (notebook.isError) return <ErrorState message={notebook.error.message} onRetry={() => void notebook.refetch()} />;
-  if (members.isError) return <ErrorState message={members.error.message} onRetry={() => void members.refetch()} />;
 
   const go = (station: Station) => navigate(stationHref(notebookId, station));
   const hasDoor = (station: Station) => station.key === "game" || station.key === "companion";
@@ -77,12 +79,12 @@ export function WorkspaceWorldPage() {
       handle.current.enter(station);
       return;
     }
-    if (isLesson(station)) return setLesson(true);
+    if (isLesson(station)) return setLesson(station);
     handle.current.focus(station);
     setPanel(station);
   };
   const entered = (station: Station) => {
-    if (isLesson(station)) return setLesson(true);
+    if (isLesson(station)) return setLesson(station);
     handle.current?.focus(station);
     setPanel(station);
   };
@@ -109,15 +111,15 @@ export function WorkspaceWorldPage() {
     members: (contributions.data?.members ?? []).map((member) => ({ name: member.name, score: member.sourcesAdded + member.questionsAsked + member.quizzesTaken + member.assignmentsDone })),
   };
   const pickedTitle = content.sources.find((source) => source.id === picked)?.title;
-  const friends = members.data.filter((member) => member.id !== auth.data?.id).map((member) => member.name);
 
   return (
     <div className="space-y-5">
       <PageTitle eyebrow={notebook.data.title} title="Ruang 3D" description="WASD atau panah untuk jalan, spasi untuk lompat, seret untuk memutar kamera, klik Bubi untuk ngobrol, E untuk masuk." />
       <WorkspaceTabs notebookId={notebookId} />
+      {!presence.online && !failed && <p className="text-sm text-muted-foreground" role="status">Posisi pemain lain belum tersambung. Sedang mencoba lagi.</p>}
       {lesson && (
         <Suspense fallback={<LoadingState label="Memasuki kelas…" />}>
-          <LessonStage notebookId={notebookId} onLeave={() => { setLesson(false); leave(); }} sources={content.sources} />
+          <LessonStage notebookId={notebookId} onLeave={() => { setLesson(null); leave(); }} sources={content.sources} />
         </Suspense>
       )}
       {failed ? (
@@ -125,7 +127,7 @@ export function WorkspaceWorldPage() {
       ) : (
         <div data-world className={wide ? "fixed inset-0 z-50 bg-secondary" : "relative h-[68vh] min-h-96 overflow-hidden rounded-3xl border"}>
           <Suspense fallback={<LoadingState label="Membangun ruangan…" />}>
-            <WorldScene content={content} follow={follow} onPick={pick} friends={friends} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} screenStatus={starting ? "Menyusun soal…" : gameError ? "Coba lagi" : ""} />
+            <WorldScene activeLesson={lesson} content={content} follow={follow} onPick={pick} userId={auth.data?.id ?? ""} players={presence.players} pose={presence.pose} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} screenStatus={starting ? "Menyusun soal…" : gameError ? "Coba lagi" : ""} />
           </Suspense>
           <Button className="absolute left-3 top-3 z-10" onClick={toggleWide} size="sm" type="button" variant="outline">{wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{wide ? "Kecilkan" : "Layar penuh"}</Button>
           {touring && !lesson && !screen && <WorldTour onDone={() => setTouring(false)} onShow={(station) => { setPanel(null); setPicked(""); if (station) handle.current?.focus(station); else handle.current?.leave(); }} />}
@@ -165,7 +167,7 @@ export function WorkspaceWorldPage() {
           <Button key={station.key} onClick={() => open(station)} size="sm" type="button" variant="outline">{station.label}</Button>
         ))}
       </nav>
-      <p className="text-xs leading-5 text-muted-foreground">Karakter anggota lain hanya menunjukkan siapa anggota workspace ini, bukan kehadiran langsung. Gerak Bubi di ruangan diatur aplikasi, bukan keputusan AI.</p>
+      <p className="text-xs leading-5 text-muted-foreground">Avatar menampilkan anggota yang sedang berada di Ruang 3D. Nama di atas avatar membantu kamu mengenali tiap pemain.</p>
     </div>
   );
 }

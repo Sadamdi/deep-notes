@@ -455,7 +455,8 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         // arrive, swing the door open, step through and shrink out of sight, then show the room
         const doorway = entry.door.position;
         if (entry.at === null && !target) entry.at = time;
-        if (entry.at !== null) {
+        // after the walk-through `at` is Infinity: keep the finished pose instead of computing with it
+        if (entry.at !== null && Number.isFinite(entry.at)) {
           const progress = Math.min(1, (time - entry.at) / 1.4);
           entry.door.userData.leaf.rotation.y = -Math.min(1, progress * 2.2) * 1.7;
           // light pours out of the room as the door opens

@@ -30,9 +30,9 @@ export function tune(renderer: THREE.WebGLRenderer) {
 export function backdrop() {
   return painted(16, 512, (context) => {
     const sky = context.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#9fdcef");
-    sky.addColorStop(0.55, "#d8f1ee");
-    sky.addColorStop(1, "#eef8f4");
+    sky.addColorStop(0, "#f3e9d8");
+    sky.addColorStop(0.55, "#eef3ec");
+    sky.addColorStop(1, "#f6f4ee");
     context.fillStyle = sky;
     context.fillRect(0, 0, 16, 512);
   });
@@ -335,7 +335,7 @@ export function bubbles(count: number, halfWidth: number, halfDepth: number, top
     context.arc(32, 32, 30, 0, Math.PI * 2);
     context.fill();
   });
-  const material = new THREE.PointsMaterial({ map: sprite, size: 0.16, transparent: true, depthWrite: false, opacity: 0.75, sizeAttenuation: true });
+  const material = new THREE.PointsMaterial({ map: sprite, size: 0.16, transparent: true, depthWrite: false, opacity: 0.45, sizeAttenuation: true });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
   return {

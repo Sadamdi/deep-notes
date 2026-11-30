@@ -72,6 +72,27 @@ export const explainRequestSchema = z.object({
 });
 export type ExplainRequest = z.infer<typeof explainRequestSchema>;
 
+/**
+ * Visual tools the AI can call for a beat. The frontend draws each kind as an animated 3D scene in the class
+ * (on the board, or above the table when studying with a friend). Short labels only; `say` keeps the meaning.
+ */
+export const VISUAL_KINDS = [
+  "keyword", // one key term, big
+  "steps", // a process in order (2-6 items)
+  "compare", // two sides: items[0] vs items[1], optional pros after them
+  "cycle", // a loop that repeats (3-6 items)
+  "tree", // items[0] is the parent, the rest are its parts
+  "network", // items[0] is the centre, the rest connect to it (devices, nodes, actors)
+  "number", // items[0] is a number or short value, title says what it measures
+] as const;
+export const visualKindSchema = z.enum(VISUAL_KINDS);
+export const visualSchema = z.object({
+  kind: visualKindSchema,
+  title: z.string().trim().min(1).max(60),
+  items: z.array(z.string().trim().min(1).max(40)).max(6),
+});
+export type Visual = z.infer<typeof visualSchema>;
+
 /** One moment of the performance. `say` is always complete text, so sound and animation are optional extras. */
 export const beatSchema = z.object({
   index: z.number().int().min(0),
@@ -84,6 +105,8 @@ export const beatSchema = z.object({
   durationMs: z.number().int().min(500).max(30_000),
   /** reserved: id of a generated voice note (planned, see docs/COMPANION_CONTRACT.md); null for now */
   voiceNoteId: z.string().nullable(),
+  /** optional visual tool for this beat; older saved performances have none */
+  visual: visualSchema.nullable().optional(),
 });
 export type Beat = z.infer<typeof beatSchema>;
 

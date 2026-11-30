@@ -38,26 +38,66 @@ export function standingPoint(station: Station) {
   return { x: station.x - (station.x / length) * 1.2, z: station.z - (station.z / length) * 1.2 };
 }
 
-export type Obstacle = { x: number; z: number; r: number };
+/** A round thing (plant, person) or a box (furniture, door frame) turned by `rot` around the vertical axis. */
+export type Obstacle = { x: number; z: number; r: number } | { x: number; z: number; hw: number; hd: number; rot: number };
 
-/** Furniture and plants: walkers are pushed to the edge of these circles. */
+/** How a corner's furniture is turned: it faces the middle of the room (same rule as the 3D model). */
+export const stationTurn = (station: Station) => (station.z < 0 ? Math.atan2(-station.x, 6) : Math.atan2(-station.x, -station.z));
+
+// footprint of each kind of furniture, in its own frame (half width, half depth, forward offset)
+const FOOTPRINT: Record<string, { hw: number; hd: number; forward: number }> = {
+  learn: { hw: 0.92, hd: 0.24, forward: 0.05 },
+  class: { hw: 1.12, hd: 0.12, forward: 0 },
+  team: { hw: 1.12, hd: 0.12, forward: 0 },
+  game: { hw: 0.52, hd: 0.4, forward: 0.08 },
+};
+
+/** The two walk-in doorways stand beside their corners. */
+export const doorSpot = (station: Station) => ({ x: station.x + (station.x > 0 ? -1.55 : 1.55), z: station.z - 0.35 });
+
+/** Furniture, door frames and plants: solid, like blocks. Walkers slide along their sides. */
 export const OBSTACLES: readonly Obstacle[] = [
-  ...STATIONS.map((station) => ({ x: station.x, z: station.z, r: 0.95 })),
-  { x: -7.2, z: 5, r: 0.55 }, { x: 7.2, z: 5, r: 0.55 }, { x: -7.2, z: -1, r: 0.55 }, { x: 7.2, z: -1, r: 0.55 },
+  ...STATIONS.map((station) => {
+    const size = FOOTPRINT[station.key] ?? { hw: 0.87, hd: 0.47, forward: 0 };
+    const rot = stationTurn(station);
+    return { x: station.x + Math.sin(rot) * size.forward, z: station.z + Math.cos(rot) * size.forward, hw: size.hw, hd: size.hd, rot };
+  }),
+  ...STATIONS.filter((station) => station.key === "game" || station.key === "companion").map((station) => ({ ...doorSpot(station), hw: 0.72, hd: 0.12, rot: 0 })),
+  { x: -7.2, z: 5, r: 0.4 }, { x: 7.2, z: 5, r: 0.4 }, { x: -7.2, z: -1, r: 0.4 }, { x: 7.2, z: -1, r: 0.4 },
 ];
 
-/** Moves a point out of every circle it overlaps, so a walker slides around things instead of through them. */
-export function pushOut(x: number, z: number, obstacles: readonly Obstacle[]) {
+/**
+ * Moves a walker of radius `pad` out of everything it overlaps, so it slides around things instead of through them.
+ * Circles push along the line between centres; boxes push out through the nearest side.
+ */
+export function pushOut(x: number, z: number, obstacles: readonly Obstacle[], pad = 0.3) {
   let px = x;
   let pz = z;
-  for (const item of obstacles) {
-    const dx = px - item.x;
-    const dz = pz - item.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance >= item.r) continue;
-    const scale = item.r / (distance || 1);
-    px = item.x + (distance ? dx * scale : item.r);
-    pz = item.z + dz * scale;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const item of obstacles) {
+      const dx = px - item.x;
+      const dz = pz - item.z;
+      if ("r" in item) {
+        const reach = item.r + pad;
+        const distance = Math.hypot(dx, dz);
+        if (distance >= reach) continue;
+        const scale = reach / (distance || 1);
+        px = item.x + (distance ? dx * scale : reach);
+        pz = item.z + dz * scale;
+        continue;
+      }
+      const cos = Math.cos(item.rot);
+      const sin = Math.sin(item.rot);
+      let lx = dx * cos - dz * sin;
+      let lz = dx * sin + dz * cos;
+      const ex = item.hw + pad - Math.abs(lx);
+      const ez = item.hd + pad - Math.abs(lz);
+      if (ex <= 0 || ez <= 0) continue;
+      if (ex < ez) lx = Math.sign(lx || 1) * (item.hw + pad);
+      else lz = Math.sign(lz || 1) * (item.hd + pad);
+      px = item.x + lx * cos + lz * sin;
+      pz = item.z - lx * sin + lz * cos;
+    }
   }
   return clampToRoom(px, pz);
 }

@@ -14,6 +14,7 @@ export const createNotebookSchema = z.object({
   description: z.string().trim().max(500).optional(),
   category: z.string().trim().max(60).optional(),
   visibility: z.enum(["private", "public"]).optional(),
+  publicEdit: z.boolean().optional(),
 });
 export type CreateNotebookInput = z.infer<typeof createNotebookSchema>;
 

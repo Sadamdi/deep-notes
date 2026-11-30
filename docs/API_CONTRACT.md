@@ -74,8 +74,13 @@ Draft responses are `{id, title, summary, body, createdAt, updatedAt}`. An optio
 | POST | `/invites/:token/accept` | none | `{notebookId, role}` |
 | GET | `/notebooks/:id/invites` | none | owner: my invites with `uses`, `maxUses`, `expiresAt`, `inactive` |
 | DELETE | `/notebooks/:id/invites/:token` | none | owner revokes an invite |
-| GET | `/public/notebooks?q=&category=` | none | public notebooks (discoverable only) |
+| GET | `/public/notebooks?q=&category=&page=1&cursor=` | none | Public notebook cards. Paged callers receive `{items,nextCursor}`; legacy callers receive an array. |
+| GET, POST | `/notebooks/:id/edit-request` | POST `{message?}` | Own status, retry time, and whether a request can be sent. Approval grants editor membership; rejection gives a 24-hour cooldown. |
 | POST | `/public/notebooks/:id/join-requests` | `{message?}` | `{status: "pending"}` |
+
+Create and update accept `publicEdit` alongside `visibility`. It defaults to false and applies only when public. Notebook detail returns the effective material role and `isMember`; shared source routes allow signed-in public readers and existing editor actions in public edit mode. Group features require actual membership. Non-paginated extracted text is available at `GET /notebooks/:id/sources/:sourceId/text`.
+
+Members of `/notebooks/:id/world/presence` send `PUT {tabId,pose:{x,z,yaw,moving,area}}`, receive other players via GET, and leave via `DELETE ?tabId=…`. The response includes `players` with user ID, name and pose age. The lease expires after 15 seconds.
 | GET | `/notebooks/:id/join-requests` | none | pending requests (owner) |
 | POST | `/notebooks/:id/join-requests/:userId/approve` or `reject` | none | decision (owner) |
 

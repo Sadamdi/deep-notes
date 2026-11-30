@@ -40,7 +40,7 @@ const has = await db.query("SELECT 1 FROM notebooks WHERE title = 'Jaringan Komp
 if (!has.length) {
   const nb = (
     await db.query<{ id: string }>(
-      "INSERT INTO notebooks(title, course, description, category, visibility, owner_id) VALUES ('Jaringan Komputer (demo)','Jaringan Komputer','Catatan sintetis untuk demo','Informatika','public',$1) RETURNING id",
+      "INSERT INTO notebooks(title, course, description, category, visibility, owner_id, public_edit) VALUES ('Jaringan Komputer (demo)','Jaringan Komputer','Catatan sintetis untuk demo','Informatika','public',$1,false) RETURNING id",
       [ids[0]],
     )
   )[0]!;

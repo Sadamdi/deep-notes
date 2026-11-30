@@ -1,5 +1,7 @@
 // The explorable room: you walk, Bubi wanders (or follows), and each corner opens a workspace feature.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import type { WorldPose } from "@deep-notes/shared";
+import type { WorldPlayer } from "./useWorldPresence";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { apply, buildBubi, wobble } from "@/components/shared/Bubi3D";
@@ -12,7 +14,10 @@ import { clampToRoom, nearestStation, ROOM, standingPoint, STATIONS, type Statio
 export type WorldHandle = { walkTo: (station: Station) => void; enter: (station: Station) => void; focus: (station: Station) => void; leave: () => void; surface: () => void; swipe: (direction: number) => void };
 
 type Props = {
-  friends: readonly string[];
+  activeLesson: Station | null;
+  userId: string;
+  players: RefObject<WorldPlayer[]>;
+  pose: RefObject<WorldPose | null>;
   follow: boolean;
   onNear: (station: Station | null) => void;
   onOpen: (station: Station) => void;
@@ -157,11 +162,11 @@ function furniture(station: Station) {
   return group;
 }
 
-export default function WorldScene({ friends, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick, screenStatus = "" }: Props) {
+export default function WorldScene({ activeLesson, userId, players, pose, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick, screenStatus = "" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const live = useRef({ follow, onNear, onOpen, onEntered, content, onPick, screenStatus });
-  live.current = { follow, onNear, onOpen, onEntered, content, onPick, screenStatus };
+  const live = useRef({ activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail });
+  live.current = { activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail };
 
   useEffect(() => {
     const element = host.current;
@@ -171,11 +176,12 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      onFail();
+      live.current.onFail();
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     tune(renderer);
+    if (prefersCalm()) renderer.shadowMap.enabled = false;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:manipulation";
     element.appendChild(renderer.domElement);
 
@@ -290,24 +296,58 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       node.addEventListener("click", () => live.current.onOpen(station));
     });
 
-    const me = person(0x25b8a8, 0);
-    me.root.position.set(0, 0, 1);
+    const appearance = (id: string) => {
+      let hash = 0;
+      for (const letter of id) hash = (Math.imul(hash, 31) + letter.charCodeAt(0)) >>> 0;
+      return {
+        hash,
+        color: new THREE.Color().setHSL((hash % 360) / 360, 0.52, 0.44).getHex(),
+      };
+    };
+    const local = appearance(userId);
+    const me = person(local.color, local.hash);
+    me.root.position.set(((local.hash % 11) - 5) * 0.35, 0, 1);
     scene.add(me.root);
     tag("Kamu", "world-tag--me", () => me.root.position.clone().setY(1.95), 0);
 
-    const shirts = [0x8f6fd8, 0xf2a63b, 0xd96c5f, 0x4a90d9, 0x7ab55c];
-    const DOING: Record<string, string> = { learn: "baca materi", companion: "tanya Bubi", class: "lihat papan", game: "main game", discussion: "diskusi", notes: "nulis catatan", team: "cek progres" };
-    const others = friends.slice(0, 5).map((name, index) => {
-      const friend = person(shirts[index % shirts.length]!, index + 1);
-      const station = STATIONS[(index * 2 + 4) % STATIONS.length]!;
-      const spot = standingPoint(station);
-      friend.root.position.set(spot.x + 0.7, 0, spot.z);
-      friend.root.lookAt(station.x, 0, station.z);
-      scene.add(friend.root);
-      const label = tag(name, "world-tag--friend", () => friend.root.position.clone().setY(1.95), 2);
-      // each member strolls to a corner, stays a while, then moves on (seeded per member, so it looks natural)
-      return Object.assign(friend, { name, label, station, goal: null as { x: number; z: number } | null, until: 3 + index * 2.5, seed: index * 7 + 3, stuck: 0, face: null as number | null });
-    });
+    const others = new Map<string, ReturnType<typeof person> & { label: HTMLElement }>();
+    function syncPlayers(now: number, delta: number) {
+      const active = live.current.players.current.filter((player) => now - player.observedAt + player.ageMs < 15_000);
+      for (const [id, avatar] of others) {
+        if (active.some((player) => player.userId === id)) continue;
+        avatar.root.removeFromParent();
+        avatar.root.traverse((item) => { if (item instanceof THREE.Mesh) item.geometry.dispose(); });
+        const tagIndex = tags.findIndex((item) => item.element === avatar.label);
+        if (tagIndex !== -1) tags.splice(tagIndex, 1);
+        avatar.label.remove();
+        others.delete(id);
+      }
+      for (const player of active) {
+        let avatar = others.get(player.userId);
+        if (!avatar) {
+          const style = appearance(player.userId);
+          const model = person(style.color, style.hash);
+          model.root.position.set(player.x, 0, player.z);
+          model.root.rotation.y = player.yaw;
+          shade(model.root);
+          scene.add(model.root);
+          const label = tag(player.name, "world-tag--friend", () => model.root.position.clone().setY(1.95), 2);
+          label.dataset.playerId = player.userId;
+          avatar = { ...model, label };
+          others.set(player.userId, avatar);
+        }
+        const area = STATIONS.find((station) => station.key === player.area);
+        const name = area ? `${player.name} · ${area.label}` : player.name;
+        if (avatar.label.textContent !== name) avatar.label.textContent = name;
+        avatar.root.visible = !show || closeUp?.key === player.area;
+        const root = avatar.root;
+        root.position.x = THREE.MathUtils.damp(root.position.x, player.x, 14, delta);
+        root.position.z = THREE.MathUtils.damp(root.position.z, player.z, 14, delta);
+        const offset = player.yaw - root.rotation.y;
+        root.rotation.y += Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - Math.exp(-delta * 14));
+        step(avatar, !calm && player.moving && now - player.observedAt + player.ageMs < 1000, now / 1000);
+      }
+    }
 
     const rig = buildBubi();
     const bubi = new THREE.Group();
@@ -540,7 +580,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       velocity.y += ((dz / length) * 4.2 - velocity.y) * ease;
       const moving = velocity.length() > 0.35;
       if (moving) {
-        const people = [...others.map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.3 })), { x: bubi.position.x, z: bubi.position.z, r: 0.55 }];
+        const people = [...[...others.values()].map((friend) => ({ x: friend.root.position.x, z: friend.root.position.z, r: 0.3 })), { x: bubi.position.x, z: bubi.position.z, r: 0.55 }];
         const free = clampToRoom(position.x + velocity.x * delta, position.z + velocity.y * delta);
         // the door walk goes through its frame on purpose
         const next = entry ? free : pushOut(free.x, free.z, [...OBSTACLES, ...people]);
@@ -556,61 +596,18 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         jump = airborne === 0 ? 0 : jump - 13 * delta;
       }
       position.y = airborne > 0 ? airborne : moving ? Math.abs(Math.sin(time * 11)) * 0.06 : 0;
-      others.forEach((friend, index) => {
-        if (!friend.root.visible) return;
-        const at = friend.root.position;
-        if (!friend.goal && time > friend.until && !show) {
-          friend.seed = (friend.seed * 16807) % 2147483647;
-          friend.station = STATIONS[friend.seed % STATIONS.length]!;
-          const spot = standingPoint(friend.station);
-          friend.goal = { x: spot.x + (index % 2 ? 0.6 : -0.6), z: spot.z + 0.3 };
-          friend.label.textContent = friend.name;
-        }
-        let walking = false;
-        if (friend.goal) {
-          const gx = friend.goal.x - at.x;
-          const gz = friend.goal.z - at.z;
-          const left = Math.hypot(gx, gz);
-          if (left < 0.15 || friend.stuck > 1.2) {
-            friend.goal = null;
-            friend.stuck = 0;
-            friend.until = time + 5 + (friend.seed % 5);
-            friend.label.textContent = `${friend.name} · ${DOING[friend.station.key] ?? "belajar"}`;
-            // a three-quarter turn: half to the corner, half to the room, so you still see the face
-            const sx = friend.station.x - at.x;
-            const sz = friend.station.z - at.z;
-            const sl = Math.hypot(sx, sz) || 1;
-            const rx = -at.x;
-            const rz = 4 - at.z;
-            const rl = Math.hypot(rx, rz) || 1;
-            friend.face = Math.atan2(sx / sl + (rx / rl) * 0.9, sz / sl + (rz / rl) * 0.9);
-          } else {
-            walking = true;
-            // members are solid to you, to Bubi and to each other
-            const bodies = [{ x: position.x, z: position.z, r: 0.3 }, { x: bubi.position.x, z: bubi.position.z, r: 0.55 }, ...others.filter((other) => other !== friend).map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
-            const next = pushOut(at.x + (gx / left) * 1.3 * delta, at.z + (gz / left) * 1.3 * delta, [...OBSTACLES, ...bodies]);
-            // blocked by someone or something: after a moment the member settles where it is
-            const moved = Math.hypot(next.x - at.x, next.z - at.z);
-            friend.stuck = moved < 1.3 * delta * 0.3 ? friend.stuck + delta : 0;
-            at.x = next.x;
-            at.z = next.z;
-            turnTo(friend.root, gx, gz, delta);
-          }
-        }
-        step(friend, walking, time + index);
-        if (!walking) {
-          // members breathe, wave now and then, and turn their heads towards you when you come close
-          friend.arms[1]!.rotation.z = Math.max(0, Math.sin(time * 0.8 + index * 2)) * 0.6;
-          const dx = position.x - at.x;
-          const dz = position.z - at.z;
-          if (Math.hypot(dx, dz) < 2.2) turnTo(friend.root, dx, dz, delta * 0.4);
-          else if (friend.face !== null) turnTo(friend.root, Math.sin(friend.face), Math.cos(friend.face), delta * 0.5);
-        } else friend.arms[1]!.rotation.z = 0;
-        at.y = walking ? Math.abs(Math.sin((time + index) * 11)) * 0.05 : Math.max(0, Math.sin(time * 2 + index)) * 0.025;
-      });
+      syncPlayers(now, delta);
 
       const found = nearestStation(position.x, position.z);
       if (found !== near) { near = found; live.current.onNear(found); }
+      const heading = me.root.rotation.y;
+      live.current.pose.current = {
+        x: THREE.MathUtils.clamp(position.x, -ROOM.halfWidth, ROOM.halfWidth),
+        z: THREE.MathUtils.clamp(position.z, -ROOM.halfDepth, ROOM.halfDepth),
+        yaw: Math.atan2(Math.sin(heading), Math.cos(heading)),
+        moving: moving || Boolean(entry?.at && Number.isFinite(entry.at)),
+        area: (live.current.activeLesson?.key ?? closeUp?.key ?? entry?.station.key ?? found?.key ?? null) as WorldPose["area"],
+      };
 
       // Bubi follows when asked, otherwise strolls between stations
       let goal: { x: number; z: number } | null = null;
@@ -651,7 +648,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       }
       if (!closeUp && !(entry && entry.at !== null)) {
         // Bubi is solid too: furniture, you and the members push it aside, walking or standing
-        const bodies = [{ x: position.x, z: position.z, r: 0.3 }, ...others.map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
+        const bodies = [{ x: position.x, z: position.z, r: 0.3 }, ...[...others.values()].map((other) => ({ x: other.root.position.x, z: other.root.position.z, r: 0.3 }))];
         const solid = pushOut(bubi.position.x, bubi.position.z, [...OBSTACLES, ...bodies], 0.55);
         bubi.position.x = THREE.MathUtils.damp(bubi.position.x, solid.x, 14, delta);
         bubi.position.z = THREE.MathUtils.damp(bubi.position.z, solid.z, 14, delta);
@@ -747,7 +744,9 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
         const clash = placed.some((other) => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top);
         const far = item.station ? Math.hypot(item.station.x - position.x, item.station.z - position.z) > 5.5 : false;
         item.element.classList.toggle("world-tag--far", far);
-        const shown = point.z < 1 && !clash && !(item.station && faded.has(item.station));
+        const playerId = item.element.dataset.playerId;
+        const shown = point.z < 1 && !clash && !(item.station && faded.has(item.station))
+          && (!playerId || others.get(playerId)?.root.visible);
         item.element.classList.toggle("world-tag--hidden", !shown);
         if (shown) placed.push(rect);
       }
@@ -777,8 +776,7 @@ export default function WorldScene({ friends, follow, onNear, onOpen, onEntered,
       renderer.domElement.remove();
       overlay.replaceChildren();
     };
-    // rebuilt only when the member list changes; other props are read through `live`
-  }, [friends.join("|")]);
+  }, [handle, userId]);
 
   return (
     <div className="relative size-full overflow-hidden bg-secondary">

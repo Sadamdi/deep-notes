@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { citationSchema, notebookRoleSchema, sourceKindSchema } from "./notebook.js";
-import { emotionSchema, quizKindSchema } from "./schemas.js";
+import { emotionSchema, quizKindSchema, worldPoseSchema } from "./schemas.js";
 import { animationSchema } from "./companion.js";
 import { mascotSchema, performanceSchema } from "./companion.js";
 import { BADGES, gameTypeSchema, itemRefSchema, publicRoundSchema, sessionModeSchema, type BadgeId } from "./game.js";
@@ -23,6 +23,8 @@ export const notebookResponseSchema = z.object({
   description: z.string().nullable(),
   category: z.string().nullable(),
   visibility: z.enum(["private", "public"]),
+  publicEdit: z.boolean().optional(),
+  isMember: z.boolean().optional(),
   ownerId: z.string().uuid(),
   createdAt: isoDate,
   role: notebookRoleSchema,
@@ -237,6 +239,7 @@ export const publicNotebookSchema = z.object({
   description: z.string().nullable(),
   category: z.string().nullable(),
   visibility: z.literal("public"),
+  publicEdit: z.boolean().optional(),
   ownerId: z.string().uuid(),
   createdAt: isoDate,
   memberCount: z.number().int().nonnegative(),
@@ -244,6 +247,22 @@ export const publicNotebookSchema = z.object({
   isMember: z.boolean(),
 });
 export type PublicNotebook = z.infer<typeof publicNotebookSchema>;
+export const publicNotebookPageSchema = z.object({
+  items: z.array(publicNotebookSchema),
+  nextCursor: z.string().nullable(),
+});
+export type PublicNotebookPage = z.infer<typeof publicNotebookPageSchema>;
+export const editRequestStateSchema = z.object({
+  status: z.enum(["none", "pending", "approved", "rejected", "closed"]),
+  canRequest: z.boolean(),
+  retryAt: isoDate.nullable(),
+});
+export type EditRequestState = z.infer<typeof editRequestStateSchema>;
+export const worldPresenceSchema = z.object({
+  players: z.array(worldPoseSchema.extend({ userId: z.uuid(), name: z.string(), ageMs: z.number().nonnegative() })),
+});
+export type WorldPresence = z.infer<typeof worldPresenceSchema>;
+export const sourceTextSchema = z.object({ text: z.string() });
 
 const badgeIdSchema = z.enum(Object.keys(BADGES) as [BadgeId, ...BadgeId[]]);
 
@@ -431,7 +450,7 @@ export const teachBackResponseSchema = z.object({
 export type TeachBackResponse = z.infer<typeof teachBackResponseSchema>;
 
 export const notificationSchema = z.object({
-  id: z.string().uuid(), kind: z.enum(["friend_request", "friend_accepted", "workspace_member_added", "join_request_decision"]),
+  id: z.string().uuid(), kind: z.enum(["friend_request", "friend_accepted", "workspace_member_added", "join_request_decision", "workspace_edit_request"]),
   title: z.string(), body: z.string(), href: z.string(), readAt: isoDate.nullable(), createdAt: isoDate,
   actor: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
 });

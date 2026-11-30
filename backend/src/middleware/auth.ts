@@ -17,7 +17,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
-      member?: { notebookId: string; role: NotebookRole };
+      member?: { notebookId: string; role: NotebookRole; isMember: boolean };
     }
   }
 }
@@ -66,22 +66,30 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
 const RANK: Record<NotebookRole, number> = { viewer: 1, editor: 2, owner: 3 };
 
 /**
- * Loads the caller's membership for :id (the notebook). A non-member gets NOT_FOUND, not FORBIDDEN,
- * so the existence of other groups' notebooks is never revealed.
+ * Loads the caller's membership for :id. Opt-in routes may also accept an effective public material role.
  */
-export const notebookAccess = (min: NotebookRole = "viewer", param = "id"): RequestHandler =>
+export const notebookAccess = (min: NotebookRole = "viewer", param = "id", allowPublic = false): RequestHandler =>
   asyncHandler(async (req, _res, next) => {
     if (!req.user) throw new AppError("UNAUTHORIZED", "Sign in first");
     const notebookId = String(req.params[param]);
-    if (!/^[0-9a-f-]{36}$/i.test(notebookId)) throw new AppError("NOT_FOUND", "Notebook not found");
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(notebookId)) throw new AppError("NOT_FOUND", "Notebook not found");
     const db = await getDb();
-    const rows = await db.query<{ role: NotebookRole }>(
-      "SELECT role FROM notebook_members WHERE notebook_id = $1 AND user_id = $2",
+    const rows = await db.query<{ role: NotebookRole | null; visibility: string; public_edit: boolean }>(
+      `SELECT m.role, n.visibility, n.public_edit FROM notebooks n
+       LEFT JOIN notebook_members m ON m.notebook_id = n.id AND m.user_id = $2 WHERE n.id = $1`,
       [notebookId, req.user.id],
     );
-    const role = rows[0]?.role;
+    const notebook = rows[0];
+    const isMember = Boolean(notebook?.role);
+    let role = notebook?.role;
+    if (allowPublic && notebook?.visibility === "public" && role !== "owner") {
+      role = notebook.public_edit ? "editor" : role ?? "viewer";
+    }
     if (!role) throw new AppError("NOT_FOUND", "Notebook not found");
     if (RANK[role] < RANK[min]) throw new AppError("FORBIDDEN", "Your role cannot do this");
-    req.member = { notebookId, role };
+    req.member = { notebookId, role, isMember };
     next();
   });
+
+export const sharedMaterialAccess = (min: "viewer" | "editor" = "viewer"): RequestHandler =>
+  notebookAccess(min, "id", true);

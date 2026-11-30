@@ -1435,7 +1435,7 @@
 .world-tag { transition: opacity 220ms ease, scale 220ms ease; }
 .world-tag--far { opacity: 0.55; scale: 0.88; }
 .world-tag--hidden { opacity: 0; pointer-events: none; }
-.world-fade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fffaf0, #ffe6b0 55%, #f3c77a); opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
+.world-fade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #ffe9bd, #e9a95a 38%, #1d4b52 78%, #123238); opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
 .world-tag--go:hover { background: var(--primary); color: var(--primary-foreground); }
 
 .world-labels--hidden .world-tag:not(.world-tag--bubi) { display: none; }

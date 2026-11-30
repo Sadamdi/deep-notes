@@ -239,6 +239,28 @@ describe("duel and group sessions", () => {
     expect((await a.agent.get("/api/v1/me/stats")).body.data.badges.map((x: { id: string }) => x.id)).toContain("teammate");
   });
 
+  it("keeps a duel at two players when several join at the same moment, and counts a round once", async () => {
+    const a = await signUp(app, "RaceHost");
+    const others = await Promise.all(["RaceB", "RaceC", "RaceD"].map((name) => signUp(app, name)));
+    const nb = await createNotebookWithSources(a.agent);
+    for (const m of others) await a.agent.post(`/api/v1/notebooks/${nb}/members`).send({ email: m.email });
+    const s = (await a.agent.post(`/api/v1/notebooks/${nb}/sessions`).send({ mode: "duel", rounds: 3 })).body.data;
+    const base = `/api/v1/notebooks/${nb}/sessions/${s.id}`;
+    const joins = await Promise.all(others.map((m) => m.agent.post(`${base}/join`)));
+    expect(joins.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(joins.filter((r) => r.status === 409)).toHaveLength(2);
+    expect((await a.agent.get(`${base}/scoreboard`)).body.data.ranking).toHaveLength(2);
+    expect((await a.agent.post(`${base}/start`)).body.data.status).toBe("running");
+    const plan = await planOf(s.id);
+    const answers = perfect(plan[0]!);
+    const twice = await Promise.all([0, 1].map(() => a.agent.post(`${base}/rounds/0/answer`).send({ answers })));
+    expect(twice.map((r) => r.status).sort()).toEqual([201, 409]);
+    const board = (await a.agent.get(`${base}/scoreboard`)).body.data;
+    const mine = board.ranking.find((r: { name: string }) => r.name === "RaceHost");
+    expect(mine.roundsAnswered).toBe(1);
+    expect(mine.score).toBe(twice.find((r) => r.status === 201)!.body.data.points);
+  });
+
   it("starts a group only after another member joins and caps it at twelve players", async () => {
     const host = await signUp(app, "GroupHost");
     const players = await Promise.all(Array.from({ length: 12 }, (_, i) => signUp(app, `GroupPlayer${i + 1}`)));

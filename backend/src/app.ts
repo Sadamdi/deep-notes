@@ -21,6 +21,9 @@ export function createApp() {
   if (env.NODE_ENV !== "test") app.use(pinoHttp());
 
   app.use("/api/docs", docsRoutes);
+  // API answers are personal and change often: never store them in a shared or browser cache
+  // (the hosting gateway otherwise adds "public, max-age=0", and lists could look stale after a change)
+  app.use("/api/v1", (_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
   app.use("/api/v1", apiRouter);
   app.use(notFound);
   app.use(errorHandler);

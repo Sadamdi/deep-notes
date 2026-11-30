@@ -252,4 +252,18 @@ describe("source helpers", () => {
     expect(text).toContain("Isi materi");
     expect(text).not.toContain("evil");
   });
+
+  it("reads a web page's own content, not its menus or table of contents", () => {
+    const page = `<html><head><title>Perute</title></head><body>
+      <header><a>Wikipedia</a> <a>Pancapilar</a></header>
+      <nav id="vector-toc"><h2>Daftar isi</h2><ul><li>Fungsi</li><li>Bentuk-bentuk konfigurasi perutean</li></ul></nav>
+      <main id="content"><h1>Perute</h1><div class="mw-body-content"><p>Perute meneruskan paket antarjaringan.</p>
+      <h2>Fungsi<span class="mw-editsection"><span>[</span><a>sunting</a><span>]</span></span></h2><p>Perute memilih jalur terbaik.</p></div></main>
+      <footer>Komunitas Warung Kopi</footer></body></html>`;
+    const { title, text } = htmlToText(page);
+    expect(title).toBe("Perute");
+    expect(text).toContain("Perute meneruskan paket antarjaringan.");
+    expect(text).toContain("Perute memilih jalur terbaik.");
+    expect(text).not.toMatch(/Daftar isi|Pancapilar|Warung Kopi|sunting/);
+  });
 });

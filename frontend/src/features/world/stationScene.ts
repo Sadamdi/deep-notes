@@ -260,8 +260,9 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
     pickable.push({ object: screen, id: "game:play" });
     const sides = [-1, 1].map((side) => {
       const panel = card("", 0.5, 0.34, "#ffffff", "#ffffff", 26);
-      panel.position.set(side * 0.82, 1.25, 0.55);
-      panel.rotation.y = -side * 0.45;
+      panel.position.set(side * 0.84, 1.22, 0.42);
+      panel.rotation.y = -side * 0.5;
+      panel.scale.setScalar(0.86);
       group.add(panel);
       pickable.push({ object: panel, id: side < 0 ? "game:prev" : "game:next" });
       const arrow = card(side < 0 ? "‹" : "›", 0.16, 0.22, "#163c49", "#ffffff", 64);
@@ -276,12 +277,18 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
       const surface = panel.material as THREE.MeshBasicMaterial;
       surface.map?.dispose();
       surface.map = texture(180, 122, (context) => {
-        context.fillStyle = GAME_COLORS[index]!;
+        // a quiet preview card: dark like the monitor, the game's colour only as an accent
+        context.fillStyle = "#123540";
         context.fillRect(0, 0, 180, 122);
-        context.fillStyle = "#ffffff";
-        context.font = "700 26px system-ui, sans-serif";
+        context.fillStyle = GAME_COLORS[index]!;
+        context.fillRect(0, 0, 180, 10);
+        context.fillStyle = "#9fc9c4";
+        context.font = "600 15px system-ui, sans-serif";
         context.textBaseline = "top";
-        writeLines(context, GAME_TILES[index]!.label, 12, 14, 156, 30, 3);
+        context.fillText(`GAME ${index + 1} / ${GAME_TILES.length}`, 12, 22);
+        context.fillStyle = "#ffffff";
+        context.font = "700 24px system-ui, sans-serif";
+        writeLines(context, GAME_TILES[index]!.label, 12, 46, 156, 28, 2);
       });
       surface.needsUpdate = true;
     });
@@ -303,7 +310,7 @@ export function buildStationScene(station: Station, content: RoomContent): Stati
       (screen.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.6 * arrive;
       (screen.material as THREE.MeshBasicMaterial).transparent = arrive < 1;
       sides.forEach(({ panel, side, arrow }, index) => {
-        panel.position.y = 1.25 + Math.sin(t * 1.7 + index * 1.4) * 0.03;
+        panel.position.y = 1.22 + Math.sin(t * 1.7 + index * 1.4) * 0.03;
         arrow.position.x = side * (1.13 + Math.max(0, Math.sin(t * 3)) * 0.03);
       });
     });

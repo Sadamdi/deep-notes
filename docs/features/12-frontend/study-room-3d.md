@@ -1,6 +1,6 @@
 # 3D study room
 
-Route `/workspaces/:notebookId/world` (tab "Ruang 3D"). Frontend only; it uses existing APIs.
+Route `/workspaces/:notebookId/world` (tab "Ruang 3D"). Active notebook members exchange avatar positions using the dedicated world presence endpoint.
 
 ## Behaviour
 - Walk with WASD, arrows, a click on the floor, or the corner buttons. Bubi follows or strolls.
@@ -12,7 +12,7 @@ Route `/workspaces/:notebookId/world` (tab "Ruang 3D"). Frontend only; it uses e
 Weakest topic = highest miss rate times members who missed it. Miss rate 60% or more: multiple choice and true/false; otherwise fill in, match and teach Bubi. No data: mixed session.
 
 ## Limits
-Character movement is scripted by the app, not decided by AI. Member characters show membership, not presence. No live multiplayer and no AI player. Without WebGL the corner buttons still work.
+Bubi's movement follows the app's room choreography. Each avatar represents one signed-in member in the same room, with a stable appearance and name. Members send position, heading, movement and area at most five times per second and refresh idle presence every five seconds. The scene interpolates remote poses, stops stale walk animations after one second and expires presence after 15 seconds. Without WebGL the corner buttons still work.
 
 ## Design flow
 `docs/design/deep-notes-ruang-3d-flow.figcraft`.

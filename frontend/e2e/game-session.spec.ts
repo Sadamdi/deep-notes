@@ -157,6 +157,7 @@ test("group session shows its 12 player capacity and live scoreboard", async ({ 
 });
 
 test("quiz creation keeps Bubi loading inside the action button", async ({ page }) => {
+  const quizResponse = Promise.withResolvers<void>();
   const source = { id: "7a0129a7-d38c-41aa-a1d5-a31241d80c45", title: "Modul Struktur Data", kind: "pdf", status: "ready", error: null, pageCount: 8, origin: null, createdAt: new Date().toISOString(), uploadedBy: hostId, uploadedByName: "Maul", chunkCount: 8 };
   await page.route("**/api/v1/**", async (route: Route) => {
     const request = route.request();
@@ -167,7 +168,7 @@ test("quiz creation keeps Bubi loading inside the action button", async ({ page 
     if (pathname === `/api/v1/notebooks/${notebookId}/sessions`) return route.fulfill(envelope([]));
     if (pathname === `/api/v1/notebooks/${notebookId}/quizzes` && request.method() === "GET") return route.fulfill(envelope([]));
     if (pathname === `/api/v1/notebooks/${notebookId}/quizzes` && request.method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await quizResponse.promise;
       return route.fulfill(envelope({ id: quizId }, 201));
     }
     return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, error: { code: "NOT_FOUND", message: `No mock for ${request.method()} ${pathname}` } }) });
@@ -178,15 +179,19 @@ test("quiz creation keeps Bubi loading inside the action button", async ({ page 
   const form = page.locator("form").filter({ has: page.getByLabel("Jumlah soal") });
   const button = form.locator('button[type="submit"]');
   await button.click();
-  const loadingStatus = form.getByRole("status").filter({ hasText: "Bubi sedang menyusun kuis…" });
-  await expect(loadingStatus).toBeVisible();
-  await expect(button).toHaveAttribute("aria-busy", "true");
-  await expect(form.getByText("Menyiapkan…")).toHaveCount(0);
-  await expect.poll(async () => {
-    const buttonBox = await button.boundingBox();
-    const loadingBox = await loadingStatus.boundingBox();
-    return Boolean(buttonBox && loadingBox && loadingBox.y >= buttonBox.y && loadingBox.y + loadingBox.height <= buttonBox.y + buttonBox.height);
-  }).toBe(true);
+  try {
+    const loadingStatus = form.getByRole("status").filter({ hasText: "Bubi sedang menyusun kuis…" });
+    await expect(loadingStatus).toBeVisible();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(form.getByText("Menyiapkan…")).toHaveCount(0);
+    await expect.poll(async () => {
+      const buttonBox = await button.boundingBox();
+      const loadingBox = await loadingStatus.boundingBox();
+      return Boolean(buttonBox && loadingBox && loadingBox.y >= buttonBox.y && loadingBox.y + loadingBox.height <= buttonBox.y + buttonBox.height);
+    }).toBe(true);
+  } finally {
+    quizResponse.resolve();
+  }
   await expect(page).toHaveURL(new RegExp(`/game/${notebookId}/quizzes/${quizId}`));
 });
 

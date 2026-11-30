@@ -169,9 +169,9 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     glowRing.position.y = 0.865;
     const stool = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 28), new THREE.MeshStandardMaterial({ color: 0xff7466, roughness: 0.5 }));
-    seat.position.y = 0.6;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.58, 12), new THREE.MeshStandardMaterial({ color: 0x8a6239 }));
-    post.position.y = 0.29;
+    seat.position.y = 0.86;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.84, 12), new THREE.MeshStandardMaterial({ color: 0x8a6239 }));
+    post.position.y = 0.42;
     stool.add(seat, post);
     stool.position.set(0.3, 0, -1.55);
     table.add(top, leg, foot, plate, glowRing, stool);
@@ -443,7 +443,7 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
         : pointing ? poseFor("point_right", 1.6 - (pointUntil - time), time) : poseFor(state.animation, since % 3.4, time);
       for (const part of Object.keys(pose) as (keyof Pose)[]) pose[part] = THREE.MathUtils.damp(pose[part], wanted[part], 10, delta);
       apply(rig, { ...pose, slide: 0 });
-      rig.root.position.y = THREE.MathUtils.damp(rig.root.position.y, seated ? 1.5 : 1.2, 6, delta);
+      rig.root.position.y = THREE.MathUtils.damp(rig.root.position.y, seated ? 1.95 : 1.2, 6, delta);
       teacher.scale.setScalar(THREE.MathUtils.damp(teacher.scale.x, friendly ? 0.68 : 0.84, 4, delta));
       wobble(rig, time, state.speaking ? 0.02 : 0);
       const talking = state.speaking && shown < state.board.body.length + 40;

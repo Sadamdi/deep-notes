@@ -69,7 +69,13 @@ export function notFoundPerformance(req: Pick<ExplainRequest, "style" | "level">
 
 export async function explainAsPerformance(notebookId: string, req: ExplainRequest): Promise<Performance> {
   const mascotId = MASCOTS.some((m) => m.id === req.mascotId) ? req.mascotId! : (MASCOTS.find((m) => m.role === req.style)?.id ?? "kiko");
-  const chunks = await retrieve(notebookId, req.question, 6, req.sourceIds);
+  let chunks = await retrieve(notebookId, req.question, 6, req.sourceIds);
+  // a lesson request wraps the topic in instructions ("Ajarkan topik "X" seperti guru ..."), which can pull the
+  // search away from the material; when nothing is close enough, search again with the topic alone
+  const quoted = req.question.match(/"([^"]{2,200})"/)?.[1];
+  if (quoted && (!chunks.length || chunks[0]!.distance > MAX_DISTANCE)) {
+    chunks = await retrieve(notebookId, quoted.replace(/[()[\]]/g, " ").replace(/\s+/g, " ").trim(), 6, req.sourceIds);
+  }
   if (!chunks.length || chunks[0]!.distance > MAX_DISTANCE) return notFoundPerformance(req, mascotId);
 
   const res = await getAi().generateJson({

@@ -128,10 +128,15 @@ playRoutes.post(
   asyncHandler(async (req, res) => {
     const s = await loadSession(req.member!.notebookId, String(req.params.sid));
     if (s.status !== "waiting") throw new AppError("CONFLICT", "This session already started");
-    const parts = await participants(s.id);
-    if (parts.some((p: { userId: string }) => p.userId === req.user!.id)) return res.json(ok(await sessionView(s, req.user!.id)));
-    if (parts.length >= MAX_PLAYERS[s.mode]) throw new AppError("CONFLICT", "This session is full");
-    await (await getDb()).query("INSERT INTO session_participants(session_id, user_id) VALUES ($1,$2)", [s.id, req.user!.id]);
+    // the session row is locked while counting, so players joining at the same moment cannot overfill it
+    await (await getDb()).transaction(async (tx) => {
+      const locked = await tx.query<{ status: string }>("SELECT status FROM game_sessions WHERE id = $1 FOR UPDATE", [s.id]);
+      if (locked[0]?.status !== "waiting") throw new AppError("CONFLICT", "This session already started");
+      const ids = (await tx.query<{ user_id: string }>("SELECT user_id FROM session_participants WHERE session_id = $1", [s.id])).map((row) => row.user_id);
+      if (ids.includes(req.user!.id)) return;
+      if (ids.length >= MAX_PLAYERS[s.mode]) throw new AppError("CONFLICT", "This session is full");
+      await tx.query("INSERT INTO session_participants(session_id, user_id) VALUES ($1,$2)", [s.id, req.user!.id]);
+    });
     res.json(ok(await sessionView(s, req.user!.id)));
   }),
 );
@@ -214,10 +219,12 @@ playRoutes.post(
     const correctCount = results.filter((r) => r.correct).length;
     const speedBonusPoints = Math.round(speedBonus(body.elapsedMs, round.timeLimitSec) * (fractionSum / round.items.length));
     points += speedBonusPoints;
-    await db.query(
-      "INSERT INTO session_answers(session_id, user_id, round_index, results, correct_count, total, points, elapsed_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+    // a double click sends the same round twice; only the first one counts
+    const saved = await db.query(
+      "INSERT INTO session_answers(session_id, user_id, round_index, results, correct_count, total, points, elapsed_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING 1",
       [s.id, req.user!.id, n, JSON.stringify(results), correctCount, round.items.length, points, body.elapsedMs ?? null],
     );
+    if (!saved.length) throw new AppError("CONFLICT", "You already answered this round");
     await db.query("UPDATE session_participants SET score = score + $1 WHERE session_id = $2 AND user_id = $3", [points, s.id, req.user!.id]);
     const ratio = correctCount / round.items.length;
     const reaction = ratio === 1 ? REACTION_FOR_EVENT.quiz_perfect : ratio >= 0.5 ? REACTION_FOR_EVENT.quiz_correct : REACTION_FOR_EVENT.quiz_wrong;

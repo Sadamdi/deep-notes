@@ -233,13 +233,14 @@ export function buildBubi() {
   // thin tentacle arms from under the bell, no hands
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.86, HEM + 0.04, 0.05);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.26, 6, 12), limb);
-    upper.position.y = -0.16;
+    shoulder.position.set(side * 0.9, HEM - 0.02, 0.06);
+    // long and thin like the drawing, reaching about halfway down the legs
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.4, 6, 12), limb);
+    upper.position.y = -0.22;
     const elbow = new THREE.Group();
-    elbow.position.y = -0.31;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), limb);
-    fore.position.y = -0.14;
+    elbow.position.y = -0.44;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.36, 6, 12), limb);
+    fore.position.y = -0.2;
     elbow.add(fore);
     shoulder.add(upper, elbow);
     body.add(shoulder);

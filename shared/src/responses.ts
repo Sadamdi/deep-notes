@@ -98,7 +98,8 @@ export const quizCreatedSchema = z.object({
 });
 export type QuizCreated = z.infer<typeof quizCreatedSchema>;
 
-export const examStartedSchema = z.object({ startedAt: isoDate, timeLimitSec: z.number().int().nullable() });
+/** `serverNow` lets the browser correct for a device clock that runs ahead of or behind the server. */
+export const examStartedSchema = z.object({ startedAt: isoDate, timeLimitSec: z.number().int().nullable(), serverNow: isoDate.optional() });
 export type ExamStarted = z.infer<typeof examStartedSchema>;
 
 export const quizListItemSchema = z.object({

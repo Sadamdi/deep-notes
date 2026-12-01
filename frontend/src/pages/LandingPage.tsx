@@ -25,7 +25,7 @@ export function LandingPage() {
       </header>
       <section className="landing-hero relative isolate flex min-h-[37rem] items-start overflow-hidden px-5 py-12 text-white sm:px-8 lg:min-h-[clamp(34rem,48.33vw,52rem)] lg:items-center lg:px-[3.75%] lg:py-24">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="landing-bubi-stage absolute left-[35%] top-[44%] w-[72%] lg:left-[48.5%] lg:top-[32%] lg:w-[55.5%]">
+          <div className="landing-bubi-stage absolute left-[30%] top-[78%] w-[72%] sm:top-[70%] lg:left-[48.5%] lg:top-[32%] lg:w-[55.5%]">
             <img alt="" className="landing-bubi" fetchPriority="high" src="/assets/landing-bubi-face.svg" />
           </div>
           <div className="landing-bubble landing-bubble--cluster absolute right-[4.2%] top-[13.5%] w-[15%]"><img alt="" className="landing-bubble-art" src="/assets/landing-bubbles.svg" /></div>

@@ -25,7 +25,13 @@ export function TeacherPanel({ notebookId, sourceId, sourceTitle, topic, nextTop
   const [voice, setVoice] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const explain = useMutation({
-    mutationFn: (level: ExplainRequest["level"]) => api<ExplainPerformanceResponse>(`/notebooks/${notebookId}/companion/explain`, { method: "POST", body: JSON.stringify({ question: teachQuestion(topic.label), style: "teacher", level, sourceIds: [sourceId] }) }),
+    mutationFn: async (level: ExplainRequest["level"]) => {
+      const ask = (sourceIds?: string[]) => api<ExplainPerformanceResponse>(`/notebooks/${notebookId}/companion/explain`, { method: "POST", body: JSON.stringify({ question: teachQuestion(topic.label), style: "teacher", level, ...(sourceIds ? { sourceIds } : {}) }) });
+      const fromSource = await ask([sourceId]);
+      // a concept map can name a topic its source only lists; then teach it from the rest of the workspace
+      if (fromSource.performance.grounded) return { ...fromSource, wider: false };
+      return { ...(await ask()), wider: true };
+    },
     onSuccess: () => { setStep(0); setUnderstood(false); },
   });
   const lesson = explain.data?.performance;
@@ -59,7 +65,7 @@ export function TeacherPanel({ notebookId, sourceId, sourceTitle, topic, nextTop
         <p className="font-bold text-navy">{topic.label}</p>
         {explain.isPending ? <BubiLoading label="Bubi sedang menyiapkan pelajaran…" variant="compact" />
           : understood ? <p>Mantap! Kita lanjut kalau kamu siap.</p>
-          : beat ? <p>{beat.say}</p>
+          : beat ? <>{explain.data?.wider && lesson?.grounded && step === 0 && <p className="rounded-xl bg-secondary/50 px-3 py-2 text-xs text-navy">{sourceTitle} hanya menyebut topik ini, jadi Bubi menjelaskannya dari materi lain di workspace.</p>}<p>{beat.say}</p></>
           : <p className="text-muted-foreground">Mau aku jelaskan topik ini dari sumbernya?</p>}
         {explain.isError && <p className="text-destructive" role="alert">{explain.error.message}</p>}
         <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +86,7 @@ export function TeacherPanel({ notebookId, sourceId, sourceTitle, topic, nextTop
           {understood && nextTopic && <Button onClick={() => onNext(nextTopic.id)} size="sm" type="button">Topik berikutnya: {nextTopic.label}</Button>}
           <Button aria-label={voice ? "Matikan suara Bubi" : "Nyalakan suara Bubi"} aria-pressed={voice} onClick={() => setVoice(!voice)} size="icon" type="button" variant="ghost">{voice ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}</Button>
         </div>
-        <SourcePageDialog notebookId={notebookId} page={citation?.page ?? topic.page} sourceId={sourceId} sourceTitle={sourceTitle} />
+        <SourcePageDialog notebookId={notebookId} page={citation?.page ?? topic.page} sourceId={citation?.sourceId ?? sourceId} sourceTitle={citation?.sourceTitle ?? sourceTitle} />
       </div>
     </div>
   );

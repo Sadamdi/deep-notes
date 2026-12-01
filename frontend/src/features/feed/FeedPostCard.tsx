@@ -12,7 +12,8 @@ import { api, jsonBody } from "@/lib/api";
 function relativeTime(value: string) {
   const elapsed = Date.now() - Date.parse(value);
   const formatter = new Intl.RelativeTimeFormat("id", { numeric: "auto" });
-  if (elapsed < 60_000) return formatter.format(-Math.floor(elapsed / 1000), "second");
+  // a device clock a little behind the server would otherwise show "dalam 45 detik"
+  if (elapsed < 60_000) return "baru saja";
   if (elapsed < 3_600_000) return formatter.format(-Math.floor(elapsed / 60_000), "minute");
   if (elapsed < 86_400_000) return formatter.format(-Math.floor(elapsed / 3_600_000), "hour");
   return formatter.format(-Math.floor(elapsed / 86_400_000), "day");

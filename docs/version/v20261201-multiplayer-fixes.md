@@ -47,3 +47,5 @@ approves). Script: `agents/work/2026-12-01-multiplayer/multiplayer_ui.py`. Not c
 - Game rounds: the speed bonus uses the browser's reported time, but never less than 1.5 s per question, so a tiny claim
   cannot buy the bonus in a shared ranking.
 - Bubi buddy: above the navigation rail layer on wide screens (PR 39), it was visible but not clickable after PR 38.
+- Sources: at most 30 new sources per account per 10 minutes (file, text, link); a public workspace that anyone may
+  edit could otherwise be flooded with material the AI must read.

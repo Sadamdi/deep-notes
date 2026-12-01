@@ -22,6 +22,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
     credentials: init.credentials ?? "include",
+    // data changes after every action; a cached copy made lists look stale until a page reload
+    cache: init.cache ?? "no-store",
     headers,
   });
   const responseText = await response.text();

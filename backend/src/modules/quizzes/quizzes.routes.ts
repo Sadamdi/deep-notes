@@ -98,7 +98,7 @@ quizRoutes.post(
     }
     await db.query("INSERT INTO quiz_starts(quiz_id, user_id) VALUES ($1,$2) ON CONFLICT (quiz_id, user_id) DO NOTHING", [q.id, req.user!.id]);
     const started = await db.query<{ started_at: Date | string }>("SELECT started_at FROM quiz_starts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
-    res.json(ok({ startedAt: new Date(started[0]!.started_at).toISOString(), timeLimitSec: q.time_limit_sec }));
+    res.json(ok({ startedAt: new Date(started[0]!.started_at).toISOString(), timeLimitSec: q.time_limit_sec, serverNow: new Date().toISOString() }));
   }),
 );
 

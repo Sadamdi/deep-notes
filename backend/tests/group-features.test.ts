@@ -62,6 +62,9 @@ describe("F-15 weekly group quiz with scoreboard", () => {
     expect((await takeQuiz(member.agent, id, q, 2)).status).toBe(201);
     // the quiz page reads this to show "already taken" instead of letting the member answer again
     expect((await member.agent.get(`/api/v1/notebooks/${id}/quizzes/${q}`)).body.data.myAttempts).toBe(1);
+    // a quiz alone keeps the study streak going
+    const stats = (await member.agent.get("/api/v1/me/stats")).body.data;
+    expect(stats).toMatchObject({ streak: 1, playedToday: true });
     expect((await takeQuiz(member.agent, id, q, 3)).status).toBe(409);
     let board = (await owner.agent.get(`/api/v1/notebooks/${id}/quizzes/${q}/scoreboard`)).body.data;
     expect(board.ranking).toHaveLength(1);

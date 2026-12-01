@@ -1,6 +1,7 @@
 import { generateQuizSchema, submitAttemptSchema, type QuizItem } from "@deep-notes/shared";
 import { Router } from "express";
 import { getDb } from "../../db/index.js";
+import { touchStudyDay } from "../../lib/streak.js";
 import { ok } from "../../lib/apiResponse.js";
 import { logActivity } from "../../lib/activity.js";
 import { AppError } from "../../lib/errors.js";
@@ -135,6 +136,8 @@ quizRoutes.post(
       [q.id, req.member!.notebookId, req.user!.id, JSON.stringify(b.answers), JSON.stringify(results), score, results.length, durationMs],
     );
     await logActivity(req.member!.notebookId, req.user!.id, "quiz_taken", rows[0]!.id);
+    // a quiz, a practice or an exam keeps the study streak going, not only a finished game session
+    await touchStudyDay(db, req.user!.id);
     res.status(201).json(ok({ attemptId: rows[0]!.id, score, total: results.length, durationMs, results }));
   }),
 );

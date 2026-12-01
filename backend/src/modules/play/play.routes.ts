@@ -12,6 +12,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { getAi } from "../../ai/index.js";
 import { getDb } from "../../db/index.js";
+import { nextStreak, previousStudyDay, studyDay, touchStudyDay } from "../../lib/streak.js";
 import { ok } from "../../lib/apiResponse.js";
 import { AppError } from "../../lib/errors.js";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
@@ -230,6 +231,7 @@ playRoutes.post(
       [s.id, req.user!.id, n, JSON.stringify(results), correctCount, round.items.length, points, claimedMs ?? null],
     );
     if (!saved.length) throw new AppError("CONFLICT", "You already answered this round");
+    await touchStudyDay(db, req.user!.id);
     await db.query("UPDATE session_participants SET score = score + $1 WHERE session_id = $2 AND user_id = $3", [points, s.id, req.user!.id]);
     const ratio = correctCount / round.items.length;
     const reaction = ratio === 1 ? REACTION_FOR_EVENT.quiz_perfect : ratio >= 0.5 ? REACTION_FOR_EVENT.quiz_correct : REACTION_FOR_EVENT.quiz_wrong;
@@ -273,11 +275,10 @@ playRoutes.post(
     let streak = 0;
     let earned: BadgeId[] = [];
     if (!me[0].finished) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = studyDay();
       const st = await db.query<{ streak: number; best_streak: number; last_play_date: string | null; sessions_played: number }>("SELECT streak, best_streak, last_play_date::text, sessions_played FROM user_stats WHERE user_id = $1", [req.user!.id]);
       const prev = st[0];
-      const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-      streak = !prev ? 1 : prev.last_play_date === today ? Math.max(1, prev.streak) : prev.last_play_date === yesterday ? prev.streak + 1 : 1;
+      streak = nextStreak(prev, today);
       await db.query(
         `INSERT INTO user_stats(user_id, points, streak, best_streak, last_play_date, sessions_played) VALUES ($1,$2,$3,$3,$4,1)
          ON CONFLICT (user_id) DO UPDATE SET points = user_stats.points + $2, streak = $3, best_streak = GREATEST(user_stats.best_streak, $3), last_play_date = $4, sessions_played = user_stats.sessions_played + 1`,
@@ -329,8 +330,8 @@ statsRoutes.get(
     const db = await getDb();
     const st = await db.query('SELECT points, streak, best_streak AS "bestStreak", last_play_date::text AS "lastPlayDate", sessions_played AS "sessionsPlayed" FROM user_stats WHERE user_id = $1', [req.user!.id]);
     const b = await db.query<{ badge: BadgeId; earned_at: Date }>("SELECT badge, earned_at FROM badges WHERE user_id = $1 ORDER BY earned_at", [req.user!.id]);
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const today = studyDay();
+    const yesterday = previousStudyDay();
     const s = st[0] ?? { points: 0, streak: 0, bestStreak: 0, lastPlayDate: null, sessionsPlayed: 0 };
     // a streak that was not kept yesterday or today is already broken
     const live = s.lastPlayDate === today || s.lastPlayDate === yesterday ? s.streak : 0;

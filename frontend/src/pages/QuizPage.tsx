@@ -47,11 +47,11 @@ export function QuizPage() {
   }, [questionIndex]);
 
   useEffect(() => {
-    if (quiz?.kind === "exam" && !startRef.current) {
+    if (quiz?.kind === "exam" && !(quiz.myAttempts ?? 0) && !startRef.current) {
       startRef.current = true;
       startExam.mutate();
     }
-  }, [quiz?.kind, startExam]);
+  }, [quiz?.kind, quiz?.myAttempts, startExam]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -94,9 +94,11 @@ export function QuizPage() {
 
   // a weekly quiz counts once and closes at its due time: say so before anyone answers six questions for nothing
   const weeklyClosed = quiz.kind === "weekly" && quiz.dueAt !== null && Date.parse(quiz.dueAt) < Date.now();
-  if (!result && quiz.kind === "weekly" && ((quiz.myAttempts ?? 0) > 0 || weeklyClosed)) {
+  const onceOnly = quiz.kind === "weekly" || quiz.kind === "exam";
+  if (!result && onceOnly && ((quiz.myAttempts ?? 0) > 0 || weeklyClosed)) {
+    const name = quiz.kind === "exam" ? "Ujian" : "Kuis mingguan";
     return <div className="mx-auto max-w-xl space-y-4">
-      <PageTitle eyebrow="Kuis mingguan" title={weeklyClosed ? "Kuis mingguan sudah ditutup" : "Kamu sudah mengerjakan kuis ini"} description={weeklyClosed ? "Batas pengerjaannya sudah lewat. Lihat papan skor untuk hasil kelompok." : "Kuis mingguan hanya dihitung sekali per anggota. Lihat posisimu di papan skor."}/>
+      <PageTitle eyebrow={name} title={weeklyClosed ? "Kuis mingguan sudah ditutup" : quiz.kind === "exam" ? "Kamu sudah mengerjakan ujian ini" : "Kamu sudah mengerjakan kuis ini"} description={weeklyClosed ? "Batas pengerjaannya sudah lewat. Lihat papan skor untuk hasil kelompok." : `${name} hanya dihitung sekali per anggota. Lihat posisimu di papan skor.`}/>
       <div className="flex flex-wrap gap-2"><QuizScoreboardDialog notebookId={notebookId} quizId={quizId}/><Button onClick={() => navigate(`/game/${notebookId}`)}><ArrowLeft aria-hidden="true" />Kembali ke game</Button></div>
     </div>;
   }

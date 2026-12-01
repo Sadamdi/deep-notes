@@ -201,7 +201,12 @@ with sync_playwright() as pw:
                 confirm = [b for b in dialog.get_by_role("button").all() if "Kumpulkan" in b.inner_text()]
                 if confirm:
                     confirm[0].click()
-            p.get_by_text("Sesi selesai", exact=False).first.wait_for(timeout=60_000)
+            try:
+                p.get_by_text("Sesi selesai", exact=False).first.wait_for(timeout=60_000)
+            except Exception:
+                p.screenshot(path=str(SHOTS / f"e-fail-{player['name']}.png"), full_page=True)
+                say(f"{player['name']} exam did not finish: " + p.locator('body').inner_text()[:400].replace(chr(10), ' | '))
+                raise
         host["page"].get_by_role("button", name="Papan skor").first.click()
         board = host["page"].get_by_role("dialog")
         board.get_by_text(re.compile("Demo")).first.wait_for(timeout=20_000)
@@ -245,7 +250,9 @@ with sync_playwright() as pw:
         shot(players[2], "r2-world-guest")
         players[3]["page"].close()
         time.sleep(12)
-        say(f"after one leaves, {players[0]['name']} sees: {players[0]['page'].locator('.world-tag--friend').all_inner_texts()}")
+        say(f"12 s after one closes the tab, {players[0]['name']} sees: {players[0]['page'].locator('.world-tag--friend').all_inner_texts()}")
+        time.sleep(6)
+        say(f"18 s after (presence lease is 15 s), {players[0]['name']} sees: {players[0]['page'].locator('.world-tag--friend').all_inner_texts()}")
         shot(players[0], "r3-world-after-leave")
     if "access" in stages:
         say("== public workspace: a non-member reads, asks for edit access, the owner approves")
@@ -271,8 +278,8 @@ with sync_playwright() as pw:
         o.wait_for_timeout(5000)
         say("outsider page: " + o.locator("main").inner_text()[:260].replace(chr(10), " | "))
         shot(outsider, "a1-outsider-reads-public")
-        upload_buttons = [b.inner_text() for b in o.get_by_role("button").all() if b.is_visible() and b.inner_text().strip() in ("Pilih file", "Tempel link", "Tulis catatan")]
-        say(f"outsider upload buttons enabled: {[b for b in upload_buttons]}")
+        upload_buttons = {b.inner_text().strip(): b.is_enabled() for b in o.get_by_role("button").all() if b.is_visible() and b.inner_text().strip() in ("Pilih file", "Tempel link", "Tulis catatan")}
+        say(f"outsider upload buttons (name: enabled): {upload_buttons}")
         request = o.get_by_role("button", name="Minta akses edit")
         if request.count():
             request.click()

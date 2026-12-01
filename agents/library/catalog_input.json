@@ -1,0 +1,114 @@
+{
+  "fields": [
+    { "id": "kedokteran", "name": "Kedokteran", "icon": "stethoscope", "items": [
+      { "type": "wiki", "title": "Tekanan darah tinggi" },
+      { "type": "wiki", "title": "Diabetes melitus" },
+      { "type": "journal", "title": "Sodium Intake and Hypertension", "authors": "Grillo A, Salvi L, Coruzzi P, Salvi P, Parati G.", "venue": "Nutrients", "year": 2019, "doi": "10.3390/nu11091970", "pdf": "mdpi" }
+    ]},
+    { "id": "keperawatan-kesmas", "name": "Keperawatan & Kesehatan Masyarakat", "icon": "heart-pulse", "items": [
+      { "type": "wiki", "title": "Vaksin" },
+      { "type": "wiki", "title": "Hambatan pertumbuhan" },
+      { "type": "journal", "title": "Whose centre is it anyway? Defining person-centred care in nursing: An integrative review", "authors": "Byrne AL, Baldwin A, Harvey C.", "venue": "PLOS ONE", "year": 2020, "doi": "10.1371/journal.pone.0229923", "pdf": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0229923&type=printable" }
+    ]},
+    { "id": "farmasi", "name": "Farmasi", "icon": "pill", "items": [
+      { "type": "wiki", "title": "Antibiotik" },
+      { "type": "wiki", "title": "Analgesik" },
+      { "type": "journal", "title": "Emerging Strategies to Combat ESKAPE Pathogens in the Era of Antimicrobial Resistance: A Review", "authors": "Mulani MS, Kamble EE, Kumkar SN, Tawre MS, Pardesi KR.", "venue": "Frontiers in Microbiology", "year": 2019, "doi": "10.3389/fmicb.2019.00539", "pdf": "https://www.frontiersin.org/articles/10.3389/fmicb.2019.00539/pdf" }
+    ]},
+    { "id": "psikologi", "name": "Psikologi", "icon": "brain", "items": [
+      { "type": "wiki", "title": "Psikologi" },
+      { "type": "wiki", "title": "Depresi (psikologi)" },
+      { "type": "journal", "title": "Cognitive-behavioral therapy for management of mental health and stress-related disorders: Recent advances in techniques and technologies", "authors": "Nakao M, Shirotsuki K, Sugaya N.", "venue": "BioPsychoSocial Medicine", "year": 2021, "doi": "10.1186/s13030-021-00219-w", "pdf": "https://link.springer.com/content/pdf/10.1186/s13030-021-00219-w.pdf" }
+    ]},
+    { "id": "biologi", "name": "Biologi", "icon": "dna", "items": [
+      { "type": "wiki", "title": "Sel" },
+      { "type": "wiki", "title": "Asam deoksiribonukleat" },
+      { "type": "journal", "title": "CRISPR Gene Therapy: Applications, Limitations, and Implications for the Future", "authors": "Uddin F, Rudin CM, Sen T.", "venue": "Frontiers in Oncology", "year": 2020, "doi": "10.3389/fonc.2020.01387", "pdf": "https://www.frontiersin.org/articles/10.3389/fonc.2020.01387/pdf" }
+    ]},
+    { "id": "kimia", "name": "Kimia", "icon": "flask-conical", "items": [
+      { "type": "wiki", "title": "Ikatan kimia" },
+      { "type": "wiki", "title": "Tabel periodik" },
+      { "type": "journal", "title": "Green Synthesis of Metal and Metal Oxide Nanoparticles: Principles of Green Chemistry and Raw Materials", "venue": "Magnetochemistry", "year": 2021, "landing": "https://www.mdpi.com/2312-7481/7/11/145", "pdf": "mdpi" }
+    ]},
+    { "id": "fisika", "name": "Fisika", "icon": "atom", "items": [
+      { "type": "wiki", "title": "Hukum gerak Newton" },
+      { "type": "wiki", "title": "Termodinamika" },
+      { "type": "journal", "title": "Renewable Energy and Sustainability from the Supply Side: A Critical Review and Analysis", "venue": "Applied Sciences", "year": 2020, "landing": "https://www.mdpi.com/2076-3417/10/17/5755", "pdf": "mdpi" }
+    ]},
+    { "id": "matematika-statistika", "name": "Matematika & Statistika", "icon": "sigma", "items": [
+      { "type": "wiki", "title": "Kalkulus" },
+      { "type": "wiki", "title": "Statistika" },
+      { "type": "wiki", "title": "Aljabar linear" }
+    ]},
+    { "id": "pemrograman", "name": "Pemrograman & Pengembangan Perangkat Lunak", "icon": "code", "items": [
+      { "type": "wiki", "title": "Python (bahasa pemrograman)" },
+      { "type": "wiki", "title": "Rekayasa perangkat lunak" },
+      { "type": "journal", "title": "Characterizing Agile Software Development: Insights from a Data-Driven Approach Using Large-Scale Public Repositories", "venue": "Software", "year": 2025, "landing": "https://www.mdpi.com/2674-113X/4/2/13", "pdf": "mdpi" }
+    ]},
+    { "id": "kecerdasan-buatan", "name": "Kecerdasan Buatan & Data", "icon": "bot", "items": [
+      { "type": "wiki", "title": "Kecerdasan buatan" },
+      { "type": "wiki", "title": "Pembelajaran mesin" },
+      { "type": "wiki", "title": "Algoritma" }
+    ]},
+    { "id": "keamanan-siber", "name": "Keamanan Siber & Jaringan", "icon": "shield", "items": [
+      { "type": "wiki", "title": "Keamanan komputer" },
+      { "type": "wiki", "title": "Kriptografi" },
+      { "type": "journal", "title": "Systematic Review: Malware Detection and Classification in Cybersecurity", "venue": "Applied Sciences", "year": 2025, "landing": "https://www.mdpi.com/2076-3417/15/14/7747", "pdf": "mdpi" }
+    ]},
+    { "id": "arsitektur", "name": "Arsitektur", "icon": "building", "items": [
+      { "type": "wiki", "title": "Arsitektur" },
+      { "type": "wiki", "title": "Arsitektur Indonesia" },
+      { "type": "journal", "title": "A Review of Passive Solar Heating and Cooling Technologies Based on Bioclimatic and Vernacular Architecture", "venue": "Energies", "year": 2024, "landing": "https://www.mdpi.com/1996-1073/17/5/1006", "pdf": "mdpi" }
+    ]},
+    { "id": "teknik-sipil", "name": "Teknik Sipil", "icon": "construction", "items": [
+      { "type": "wiki", "title": "Jembatan" },
+      { "type": "wiki", "title": "Beton" },
+      { "type": "journal", "title": "Recycled Aggregate: A Viable Solution for Sustainable Concrete Production", "authors": "Marvila M, de Matos P, Rodríguez E, Monteiro SN, de Azevedo A.", "venue": "Materials", "year": 2022, "doi": "10.3390/ma15155276", "pdf": "mdpi" }
+    ]},
+    { "id": "teknik-elektro", "name": "Teknik Elektro & Energi", "icon": "zap", "items": [
+      { "type": "wiki", "title": "Sel surya" },
+      { "type": "wiki", "title": "Transistor" },
+      { "type": "journal", "title": "Advancements in Photovoltaic Cell Materials: Silicon, Organic, and Perovskite Solar Cells", "authors": "Machín A, Márquez F.", "venue": "Materials", "year": 2024, "doi": "10.3390/ma17051165", "pdf": "mdpi" }
+    ]},
+    { "id": "manajemen-bisnis", "name": "Manajemen & Bisnis", "icon": "briefcase", "items": [
+      { "type": "wiki", "title": "Manajemen" },
+      { "type": "wiki", "title": "Kewirausahaan" },
+      { "type": "journal", "title": "How Green Transformational Leadership Affects Employee Individual Green Performance: A Multilevel Moderated Mediation Model", "venue": "Behavioral Sciences", "year": 2023, "landing": "https://www.mdpi.com/2076-328X/13/11/887", "pdf": "mdpi" }
+    ]},
+    { "id": "akuntansi-keuangan", "name": "Akuntansi & Keuangan", "icon": "calculator", "items": [
+      { "type": "wiki", "title": "Akuntansi" },
+      { "type": "wiki", "title": "Laporan keuangan" },
+      { "type": "journal", "title": "Review of Sustainability Accounting Terms", "venue": "Administrative Sciences", "year": 2024, "landing": "https://www.mdpi.com/2076-3387/14/7/137", "pdf": "mdpi" }
+    ]},
+    { "id": "ekonomi", "name": "Ekonomi", "icon": "trending-up", "items": [
+      { "type": "wiki", "title": "Inflasi" },
+      { "type": "wiki", "title": "Ekonomi makro" },
+      { "type": "journal", "title": "The Spillover Effects of US Unconventional Monetary Policy on Inflation and Non-Inflation Targeting Emerging Markets", "venue": "Economies", "doi": "10.3390/economies11050138", "year": 2023, "landing": "https://www.mdpi.com/2227-7099/11/5/138", "pdf": "mdpi" }
+    ]},
+    { "id": "hukum", "name": "Hukum", "icon": "scale", "items": [
+      { "type": "wiki", "title": "Hukum perdata" },
+      { "type": "wiki", "title": "Hukum pidana" },
+      { "type": "wiki", "title": "Hak asasi manusia" }
+    ]},
+    { "id": "pendidikan", "name": "Pendidikan", "icon": "graduation-cap", "items": [
+      { "type": "wiki", "title": "Kurikulum" },
+      { "type": "wiki", "title": "Pendidikan" },
+      { "type": "journal", "title": "Active learning through flipped classroom in mechanical engineering: improving students' perception of learning and performance", "authors": "Cho HJ, Zhao K, Lee CR, Runshe D, Krousgrill C.", "venue": "International Journal of STEM Education", "year": 2021, "doi": "10.1186/s40594-021-00302-2", "pdf": "https://link.springer.com/content/pdf/10.1186/s40594-021-00302-2.pdf" }
+    ]},
+    { "id": "pertanian-lingkungan", "name": "Pertanian & Lingkungan", "icon": "sprout", "items": [
+      { "type": "wiki", "title": "Pertanian" },
+      { "type": "wiki", "title": "Perubahan iklim" },
+      { "type": "journal", "title": "Precision Agriculture Techniques and Practices: From Considerations to Applications", "authors": "Shafi U, Mumtaz R, García-Nieto J, Hassan SA, Zaidi SAR, Iqbal N.", "venue": "Sensors", "year": 2019, "doi": "10.3390/s19173796", "pdf": "mdpi" }
+    ]},
+    { "id": "komunikasi", "name": "Ilmu Komunikasi", "icon": "megaphone", "items": [
+      { "type": "wiki", "title": "Komunikasi" },
+      { "type": "wiki", "title": "Media sosial" },
+      { "type": "journal", "title": "Cross-Cultural Communication on Social Media: Review From the Perspective of Cultural Psychology and Neuroscience", "venue": "Frontiers in Psychology", "year": 2022, "pdf": "frontiers" }
+    ]},
+    { "id": "desain", "name": "Desain & Komunikasi Visual", "icon": "palette", "items": [
+      { "type": "wiki", "title": "Desain komunikasi visual" },
+      { "type": "wiki", "title": "Desain grafis" },
+      { "type": "journal", "title": "Visual Communication for Students' Creative Thinking in the Design Studio: Translating Filmic Spaces into Spatial Design", "venue": "Buildings", "year": 2021, "landing": "https://www.mdpi.com/2075-5309/11/3/91", "pdf": "mdpi" }
+    ]}
+  ]
+}

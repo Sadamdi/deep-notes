@@ -39,3 +39,11 @@ start, round, same live ranking on four screens), duel (third player turned away
 (second visit shows "already taken"), timed exam by three members (own timers, ranking, "Belum mengerjakan"), classroom
 presence of four, 3D room with four live avatars and one leaving, public read-only workspace (read, request edit, owner
 approves). Script: `agents/work/2026-12-01-multiplayer/multiplayer_ui.py`. Not checked: the deployed site, real phones.
+
+## Follow-up (bug hunt, 1 Dec)
+- Exam: one attempt per member, and opening the exam again keeps the first start, so a page refresh can no longer reset
+  the server clock (before, `start` overwrote the start time and an exam could be retaken for a better score).
+  The exam page shows "Kamu sudah mengerjakan ujian ini" like the weekly quiz.
+- Game rounds: the speed bonus uses the browser's reported time, but never less than 1.5 s per question, so a tiny claim
+  cannot buy the bonus in a shared ranking.
+- Bubi buddy: above the navigation rail layer on wide screens (PR 39), it was visible but not clickable after PR 38.

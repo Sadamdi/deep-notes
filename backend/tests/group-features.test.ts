@@ -84,7 +84,7 @@ describe("F-15 weekly group quiz with scoreboard", () => {
 
 describe("F-09 exam mode", () => {
   it("needs a start, enforces the limit on the server, and records server-measured time", async () => {
-    const { owner, id } = await group();
+    const { owner, member, id } = await group();
     expect((await owner.agent.post(`/api/v1/notebooks/${id}/quizzes`).send({ kind: "exam", count: 3 })).status).toBe(400);
     const q = (await owner.agent.post(`/api/v1/notebooks/${id}/quizzes`).send({ kind: "exam", count: 3, timeLimitSec: 60, perQuestionSec: 20 })).body.data.id;
     expect((await takeQuiz(owner.agent, id, q, 3)).status).toBe(409); // not started
@@ -92,9 +92,15 @@ describe("F-09 exam mode", () => {
     const ok = await takeQuiz(owner.agent, id, q, 3);
     expect(ok.status).toBe(201);
     expect(ok.body.data.durationMs).toBeLessThan(5000); // measured by the server, not the claimed 4000 ms
-    await owner.agent.post(`/api/v1/notebooks/${id}/quizzes/${q}/start`);
+    // one attempt per member: no second start, no second submission
+    expect((await owner.agent.post(`/api/v1/notebooks/${id}/quizzes/${q}/start`)).status).toBe(409);
+    expect((await takeQuiz(owner.agent, id, q, 3)).status).toBe(409);
+    // opening the exam again keeps the first start, so a page refresh cannot reset the clock
+    const first = (await member.agent.post(`/api/v1/notebooks/${id}/quizzes/${q}/start`)).body.data.startedAt;
     await db.query("UPDATE quiz_starts SET started_at = now() - interval '5 minutes' WHERE quiz_id = $1", [q]);
-    const late = await takeQuiz(owner.agent, id, q, 3);
+    const again = (await member.agent.post(`/api/v1/notebooks/${id}/quizzes/${q}/start`)).body.data.startedAt;
+    expect(Date.parse(again)).toBeLessThan(Date.parse(first));
+    const late = await takeQuiz(member.agent, id, q, 3);
     expect(late.status).toBe(409);
     expect(late.body.error.message).toMatch(/Time is up/);
   });

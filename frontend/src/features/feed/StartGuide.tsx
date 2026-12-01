@@ -20,7 +20,7 @@ export function StartGuide({ notebooks }: { notebooks: NotebookListItem[] }) {
     { label: "Siapkan ruang kelompok", note: "Satu workspace per mata kuliah, undang temanmu.", href: "/workspaces/new", done: notebooks.length > 0 },
     { label: "Unggah materi", note: "PDF, slide, atau catatan. Bubi hanya menjawab dari sini.", href: base, done: notebooks.some((notebook) => notebook.sourceCount > 0) },
     { label: "Belajar bareng Bubi", note: "Tanya, lalu cek halaman sumbernya.", href: withSources ? `${base}/companion` : base, done: false },
-    { label: "Main game dari materi", note: "Latihan soal yang dibuat dari sumbermu.", href: withSources ? `/game/${withSources.id}` : base, done: (stats.data?.sessionsPlayed ?? 0) > 0 },
+    { label: "Main game dari materi", note: "Latihan soal yang dibuat dari sumbermu.", href: withSources ? `/game/${withSources.id}` : base, done: (stats.data?.sessionsPlayed ?? 0) > 0 || Boolean(stats.data?.lastPlayDate) },
     { label: "Jelajahi ruang 3D", note: "Semua fitur dalam satu ruangan, dengan tur singkat.", href: withSources ? `${base}/world` : base, done: false },
   ];
   const next = steps.findIndex((step) => !step.done);

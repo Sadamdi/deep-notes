@@ -28,9 +28,11 @@ export function QuizPage() {
   const practiceStart = useRef(Date.now());
   const startExam = useMutation({
     mutationFn: async () => {
+      const sentAt = Date.now();
       const started = await api<ExamStarted>(`/notebooks/${notebookId}/quizzes/${quizId}/start`, jsonBody("POST"));
-      // how far the server clock is ahead of this device (negative when behind)
-      return { ...started, skew: started.serverNow ? Date.parse(started.serverNow) - Date.now() : 0 };
+      // how far the server clock is ahead of this device (negative when behind); the server read its clock about
+      // halfway through the round trip, so compare with the midpoint, not with the arrival time
+      return { ...started, skew: started.serverNow ? Math.round(Date.parse(started.serverNow) - (sentAt + Date.now()) / 2) : 0 };
     },
   });
   const submitQuiz = useMutation({
@@ -64,7 +66,7 @@ export function QuizPage() {
 
   // the start time comes from the server; shift it onto this device's clock so the countdown reads true when the clocks differ
   const examStartedAt = startExam.data?.startedAt ? Date.parse(startExam.data.startedAt) - startExam.data.skew : null;
-  const remainingSeconds = quiz?.timeLimitSec && examStartedAt ? Math.max(0, Math.ceil((examStartedAt + quiz.timeLimitSec * 1000 - now) / 1000)) : null;
+  const remainingSeconds = quiz?.timeLimitSec && examStartedAt ? Math.min(quiz.timeLimitSec, Math.max(0, Math.ceil((examStartedAt + quiz.timeLimitSec * 1000 - now) / 1000))) : null;
 
   async function finish(allowUnanswered = false) {
     if (!quiz || submittedRef.current || submitQuiz.isPending) return;
@@ -72,7 +74,7 @@ export function QuizPage() {
       setValidationError("Jawab semua soal dulu sebelum mengumpulkan latihan.");
       return;
     }
-    const durationMs = quiz.kind === "exam" && examStartedAt ? Math.max(0, Date.now() - examStartedAt) : Math.max(0, Date.now() - practiceStart.current);
+    const durationMs = Math.round(quiz.kind === "exam" && examStartedAt ? Math.max(0, Date.now() - examStartedAt) : Math.max(0, Date.now() - practiceStart.current));
     const submittedAnswers = Array.from({ length: quiz.questions.length }, (_, index) => answers[index] ?? null);
     const parsed = submitAttemptSchema.safeParse({ answers: submittedAnswers, durationMs });
     if (!parsed.success) {

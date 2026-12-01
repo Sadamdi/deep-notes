@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
-import { BookOpen, Volume2, VolumeX } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { ArrowLeft, BookOpen, Volume2, VolumeX } from "lucide-react";
 import { REACTION_FOR_EVENT, explainRequestSchema, type Emotion, type ExplainRequest } from "@deep-notes/shared";
 import type { CompanionCatalog, ExplainPerformanceResponse } from "@deep-notes/shared";
 import { BubiMascot } from "@/components/shared/BubiMascot";
@@ -44,9 +44,23 @@ export function CompanionPage() {
     speechController.current = createSpeechController(speechOutput, setSpeechState);
   }
   const [validation, setValidation] = useState("");
-  const explain = useMutation({ mutationFn: (request: ExplainRequest) => api<ExplainPerformanceResponse>(`/notebooks/${notebookId}/companion/explain`, jsonBody("POST", request)) });
+  const pendingCall = useRef<AbortController | null>(null);
+  const explain = useMutation({
+    mutationFn: (request: ExplainRequest) => {
+      const call = new AbortController();
+      pendingCall.current = call;
+      return api<ExplainPerformanceResponse>(`/notebooks/${notebookId}/companion/explain`, { ...jsonBody("POST", request), signal: call.signal });
+    },
+  });
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => () => speechController.current?.dispose(), []);
+  // the AI service retries when it is busy, so an answer can take a minute: show how long and allow cancelling
+  useEffect(() => {
+    if (!explain.isPending) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [explain.isPending]);
 
   if (sources.isPending || catalog.isPending) return <LoadingState label="Menyiapkan teman belajar…" />;
   if (sources.isError) return <ErrorState message={sources.error.message} onRetry={() => void sources.refetch()} />;
@@ -68,6 +82,8 @@ export function CompanionPage() {
   };
 
   const performance = explain.data?.performance;
+  const waited = explain.isPending ? Math.max(0, Math.floor((now - explain.submittedAt) / 1000)) : 0;
+  const cancelQuestion = () => { pendingCall.current?.abort(); explain.reset(); };
   const activeBeat = performance?.beats[activeBeatIndex] ?? performance?.beats[0];
   const selectedMascot = mascots.find((mascot) => mascot.id === (mascotId || mascots.find((item) => item.role === style)?.id));
   const speechStatus = {
@@ -87,7 +103,7 @@ export function CompanionPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageTitle eyebrow="Teman belajar" title="Belajar bareng Bubi" description="Minta penjelasan dari materi workspace. Setiap bagian dan rujukan berasal dari sumber yang dipilih." />
+      <PageTitle action={<Button asChild variant="outline"><Link to={`/workspaces/${notebookId}`}><ArrowLeft aria-hidden="true"/>Kembali ke workspace</Link></Button>} eyebrow="Teman belajar" title="Belajar bareng Bubi" description="Minta penjelasan dari materi workspace. Setiap bagian dan rujukan berasal dari sumber yang dipilih." />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <section className="h-fit space-y-4 rounded-3xl border bg-card p-5 sm:p-6">
           <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); submitQuestion(); }}>
@@ -128,6 +144,8 @@ export function CompanionPage() {
           {explain.isPending ? <div className="rounded-3xl bg-secondary p-6">
             <BubiMascot three {...REACTION_FOR_EVENT.waiting_for_ai} className="mx-auto h-28 w-auto" decorative label="Bubi sedang memeriksa materi workspace" />
             <p className="mt-3 text-center text-sm font-semibold text-navy" role="status">Bubi sedang memeriksa materi workspace…</p>
+            {waited >= 15 && <p className="mt-1 text-center text-xs leading-5 text-muted-foreground">Sudah {waited} detik. Layanan AI sedang ramai, jawaban bisa butuh sampai satu menit.</p>}
+            <div className="mt-3 flex justify-center"><Button onClick={cancelQuestion} size="sm" type="button" variant="outline">Batalkan</Button></div>
           </div> : performance ? <>
             <div className={`rounded-3xl p-5 sm:p-6 ${performance.grounded ? "bg-secondary/70" : "bg-warning/30"}`}>
               <div className="flex items-center gap-4">

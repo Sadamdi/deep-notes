@@ -205,8 +205,12 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
 
 export function htmlToText(html: string): { title: string; text: string } {
   const title = decodeXml(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim() ?? "");
-  const body = html
-    .replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, " ")
+  const withoutCode = html.replace(/<(script|style|noscript|svg|head|template)[\s\S]*?<\/\1>/gi, " ");
+  // keep the page's own content: menus, tables of contents, headers and footers are not study material
+  const main = /<main[\s>][\s\S]*<\/main>/i.exec(withoutCode)?.[0] ?? /<article[\s>][\s\S]*<\/article>/i.exec(withoutCode)?.[0] ?? withoutCode;
+  const body = main
+    .replace(/<(nav|header|footer|aside|form|button)[\s>][\s\S]*?<\/\1>/gi, " ")
+    .replace(/<span[^>]*class="[^"]*mw-editsection[^"]*"[^>]*>[\s\S]*?<\/span>\s*<\/span>/gi, " ")
     .replace(/<\/(p|div|h[1-6]|li|tr|br|section|article)>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, " ")

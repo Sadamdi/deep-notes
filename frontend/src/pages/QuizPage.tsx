@@ -92,6 +92,15 @@ export function QuizPage() {
   if (quizQuery.isError) return <ErrorState message={quizQuery.error instanceof ApiRequestError ? quizQuery.error.message : "Kuis belum berhasil dibuka."} onRetry={() => void quizQuery.refetch()} />;
   if (!quiz) return null;
 
+  // a weekly quiz counts once and closes at its due time: say so before anyone answers six questions for nothing
+  const weeklyClosed = quiz.kind === "weekly" && quiz.dueAt !== null && Date.parse(quiz.dueAt) < Date.now();
+  if (!result && quiz.kind === "weekly" && ((quiz.myAttempts ?? 0) > 0 || weeklyClosed)) {
+    return <div className="mx-auto max-w-xl space-y-4">
+      <PageTitle eyebrow="Kuis mingguan" title={weeklyClosed ? "Kuis mingguan sudah ditutup" : "Kamu sudah mengerjakan kuis ini"} description={weeklyClosed ? "Batas pengerjaannya sudah lewat. Lihat papan skor untuk hasil kelompok." : "Kuis mingguan hanya dihitung sekali per anggota. Lihat posisimu di papan skor."}/>
+      <div className="flex flex-wrap gap-2"><QuizScoreboardDialog notebookId={notebookId} quizId={quizId}/><Button onClick={() => navigate(`/game/${notebookId}`)}><ArrowLeft aria-hidden="true" />Kembali ke game</Button></div>
+    </div>;
+  }
+
   if (quiz.kind === "exam" && startExam.isError) return <ErrorState message={startExam.error instanceof ApiRequestError ? startExam.error.message : "Waktu ujian belum bisa dimulai."} />;
   if (quiz.kind === "exam" && startExam.isPending) return <LoadingState label="Memulai waktu ujian…" />;
 

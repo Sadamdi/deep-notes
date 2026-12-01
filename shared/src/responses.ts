@@ -130,6 +130,8 @@ export const quizResponseSchema = z.object({
   timeLimitSec: z.number().int().nullable(),
   perQuestionSec: z.number().int().nullable(),
   dueAt: isoDate.nullable(),
+  /** how many times the signed-in member already submitted this quiz */
+  myAttempts: z.number().int().nonnegative().optional(),
   questions: z.array(z.object({
     question: z.string(),
     options: z.array(z.string()).length(4),

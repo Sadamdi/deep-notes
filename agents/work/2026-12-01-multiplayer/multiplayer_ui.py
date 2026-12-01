@@ -2,7 +2,8 @@
 a group game with four players, a duel that turns a third player away, a weekly quiz taken by several members,
 classroom presence, live avatars in the 3D room. Screenshots go to agents/work/2026-12-01-multiplayer/shots.
 Needs the local stack (frontend :5173, backend :4000) and docs/local/TESTING_ACCOUNTS.local.md.
-Usage: python multiplayer_ui.py [stage ...]   stages: group duel weekly class world access (default: all)"""
+Usage: python multiplayer_ui.py [n=2|3|4] [stage ...]   stages: group duel weekly exam class world access (default: all)
+With n=2 only two accounts play: group of two, and a duel without the third player."""
 import json
 import pathlib
 import re
@@ -16,7 +17,8 @@ HERE = pathlib.Path(__file__).parent
 SHOTS = HERE / "shots"
 SHOTS.mkdir(exist_ok=True)
 ACCOUNTS = re.findall(r"^(\S+@example\.com) \| (\S+)", (next(p for p in pathlib.Path(__file__).resolve().parents if (p / ".git").exists()) / "docs/local/TESTING_ACCOUNTS.local.md").read_text(encoding="utf-8"), re.M)
-stages = set(sys.argv[1:]) or {"group", "duel", "weekly", "exam", "class", "world", "access"}
+count = next((int(a[2:]) for a in sys.argv[1:] if a.startswith("n=")), 4)
+stages = {a for a in sys.argv[1:] if not a.startswith("n=")} or {"group", "duel", "weekly", "exam", "class", "world", "access"}
 report: list[str] = []
 
 
@@ -28,7 +30,7 @@ def say(line: str):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", args=["--enable-gpu", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
     players = []
-    for email, password in ACCOUNTS[:4]:
+    for email, password in ACCOUNTS[:count]:
         context = browser.new_context(viewport={"width": 1280, "height": 800})
         context.add_init_script("localStorage.setItem('deep-notes:world-tour-done', '1'); localStorage.setItem('deep-notes:bubi3d', 'on')")
         context.request.post(f"{APP}/api/v1/auth/login", data=json.dumps({"email": email, "password": password}), headers={"content-type": "application/json"})
@@ -81,22 +83,22 @@ with sync_playwright() as pw:
         page.get_by_text("RONDE SELESAI", exact=False).first.wait_for(timeout=60_000)
 
     if "group" in stages:
-        say("== group session, four players")
+        say(f"== group session, {len(players)} players")
         sid = create_session(host, "Kelompok, maksimal 12 pemain")
         shot(host, "g1-host-waiting")
         for player in players[1:]:
             text, alerts = join(player, sid)
             say(f"{player['name']} joined: alerts={alerts}")
         host["page"].wait_for_timeout(5000)
-        host["page"].get_by_text(re.compile(r"Pemain \(4/12\)")).wait_for(timeout=30_000)
-        say("host sees: Pemain (4/12)")
-        shot(host, "g2-host-four-players")
+        host["page"].get_by_text(re.compile(rf"Pemain \({len(players)}/12\)")).wait_for(timeout=30_000)
+        say(f"host sees: Pemain ({len(players)}/12)")
+        shot(host, f"g2-host-{len(players)}-players")
         shot(players[1], "g2b-guest-waiting")
         host["page"].get_by_role("button", name="Mulai sesi").click()
         for player in players:
             player["page"].get_by_role("radio").first.wait_for(timeout=60_000)
-        say("all four see round 1")
-        shot(players[2], "g3-guest-round1")
+        say(f"all {len(players)} see round 1")
+        shot(players[-1], f"g3-guest-round1-n{len(players)}")
         for player in players:
             play_round(player)
         time.sleep(6)
@@ -104,26 +106,26 @@ with sync_playwright() as pw:
             board = player["page"].get_by_label("Papan skor langsung")
             say(f"{player['name']} board: " + (board.inner_text().replace(chr(10), ' | ')[:220] if board.count() else "no live board"))
         shot(host, "g4-host-after-round1")
-        shot(players[3], "g4b-guest-after-round1")
+        shot(players[-1], f"g4b-guest-after-round1-n{len(players)}")
 
     if "duel" in stages:
         say("== duel: two players, a third is turned away")
         sid = create_session(host, "Duel bersama teman")
         text, alerts = join(players[1], sid)
         say(f"{players[1]['name']} joined duel: alerts={alerts}")
-        text, alerts = join(players[2], sid)
-        full = re.search(r"Pemain \(\d+/\d+\)", players[2]["page"].locator("body").inner_text())
-        say(f"{players[2]['name']} on a full duel: {full.group(0) if full else '?'} alerts={alerts} button={[b.inner_text() for b in players[2]['page'].locator('main').get_by_role('button').all()][-2:]}")
-        shot(players[2], "d1-third-player-full-duel")
+        if len(players) >= 3: text, alerts = join(players[2], sid)
+        if len(players) >= 3: full = re.search(r"Pemain \(\d+/\d+\)", players[2]["page"].locator("body").inner_text())
+        if len(players) >= 3: say(f"{players[2]['name']} on a full duel: {full.group(0) if full else '?'} alerts={alerts} button={[b.inner_text() for b in players[2]['page'].locator('main').get_by_role('button').all()][-2:]}")
+        if len(players) >= 3: shot(players[2], "d1-third-player-full-duel")
         host["page"].wait_for_timeout(4000)
         host["page"].get_by_role("button", name="Mulai sesi").click()
         players[1]["page"].get_by_role("radio").first.wait_for(timeout=60_000)
         play_round(players[1])
         shot(players[1], "d2-duel-after-round")
-        players[2]["page"].reload()
-        players[2]["page"].wait_for_timeout(3000)
-        say(f"{players[2]['name']} after start: " + players[2]["page"].locator("main").inner_text()[:160].replace(chr(10), " | "))
-        shot(players[2], "d3-outsider-after-start")
+        if len(players) >= 3: players[2]["page"].reload()
+        if len(players) >= 3: players[2]["page"].wait_for_timeout(3000)
+        if len(players) >= 3: say(f"{players[2]['name']} after start: " + players[2]["page"].locator("main").inner_text()[:160].replace(chr(10), " | "))
+        if len(players) >= 3: shot(players[2], "d3-outsider-after-start")
 
     if "weekly" in stages:
         say("== weekly quiz taken by several members")
@@ -292,4 +294,4 @@ with sync_playwright() as pw:
             say("outsider after approval: " + " | ".join(t for t in [s.inner_text() for s in o.get_by_role("status").all()] if t)[:200] + " / role line: " + o.locator("main").inner_text()[:160].replace(chr(10), " | "))
             shot(outsider, "a4-outsider-approved")
     browser.close()
-(HERE / "report.txt").write_text("\n".join(report), encoding="utf-8")
+(HERE / f"report-n{count}.txt").write_text("\n".join(report), encoding="utf-8")

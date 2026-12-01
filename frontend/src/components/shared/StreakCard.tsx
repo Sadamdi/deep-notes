@@ -33,6 +33,7 @@ export function StreakCard({ className = "" }: { className?: string }) {
 
   const days = stats.data.streak;
   const tier = streakTier(days);
+  const nextGoal = [3, 7, 25, 50, 100, 200, 365].find((goal) => goal > days) ?? days + 1;
   return (
     <section aria-label={`Streak belajar ${days} hari`} className={`overflow-hidden rounded-3xl border bg-card p-4 sm:p-5 ${className}`} data-celebrating={celebrating ? "true" : undefined} data-reveal-card>
       <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Flame aria-hidden="true" className="size-4 text-warning-foreground"/>Streak belajar</div>
@@ -46,6 +47,12 @@ export function StreakCard({ className = "" }: { className?: string }) {
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="font-bold text-navy">{days} hari</p>
         <p className="text-xs text-muted-foreground">{tier?.label ?? "Mulai streak pertamamu"}</p>
+      </div>
+      {/* progress to the next milestone, and whether today already counts */}
+      <div className="mt-3 space-y-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-navy">Menuju {nextGoal} hari</span><span className="text-muted-foreground">{days}/{nextGoal}</span></div>
+        <div aria-label={`Progres streak ${days} dari ${nextGoal} hari`} aria-valuemax={nextGoal} aria-valuemin={0} aria-valuenow={days} className="h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar"><div className="h-full rounded-full bg-gradient-to-r from-teal to-warning transition-[width] duration-700" style={{ width: `${Math.max(days ? 6 : 0, Math.round((days / nextGoal) * 100))}%` }}/></div>
+        <p className={`text-xs ${stats.data.playedToday ? "font-semibold text-cite" : "text-muted-foreground"}`}>{stats.data.playedToday ? "Hari ini sudah dihitung. Lanjutkan besok untuk menambah streak." : "Hari ini belum dihitung: kerjakan satu kuis, latihan, atau ronde game."}</p>
       </div>
       {celebrating && <p className="mt-2 text-sm font-semibold text-cite" role="status">Streak bertambah menjadi {days} hari. Hebat, lanjutkan besok!</p>}
       <p className="mt-2 text-xs text-muted-foreground">Streak terbaik: {stats.data.bestStreak} hari</p>

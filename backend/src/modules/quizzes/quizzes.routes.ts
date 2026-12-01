@@ -91,8 +91,14 @@ quizRoutes.post(
   asyncHandler(async (req, res) => {
     const q = await loadQuiz(req.member!.notebookId, String(req.params.quizId));
     const db = await getDb();
-    await db.query("INSERT INTO quiz_starts(quiz_id, user_id) VALUES ($1,$2) ON CONFLICT (quiz_id, user_id) DO UPDATE SET started_at = now()", [q.id, req.user!.id]);
-    res.json(ok({ startedAt: new Date().toISOString(), timeLimitSec: q.time_limit_sec }));
+    // an exam counts once, and opening it again (a page refresh) keeps the first start, so the clock cannot be reset
+    if (q.kind === "exam") {
+      const done = await db.query("SELECT 1 FROM quiz_attempts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
+      if (done.length) throw new AppError("CONFLICT", "You already took this exam");
+    }
+    await db.query("INSERT INTO quiz_starts(quiz_id, user_id) VALUES ($1,$2) ON CONFLICT (quiz_id, user_id) DO NOTHING", [q.id, req.user!.id]);
+    const started = await db.query<{ started_at: Date | string }>("SELECT started_at FROM quiz_starts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
+    res.json(ok({ startedAt: new Date(started[0]!.started_at).toISOString(), timeLimitSec: q.time_limit_sec }));
   }),
 );
 
@@ -112,6 +118,8 @@ quizRoutes.post(
       if (done.length) throw new AppError("CONFLICT", "You already took this weekly quiz");
     }
     if (q.kind === "exam") {
+      const done = await db.query("SELECT 1 FROM quiz_attempts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
+      if (done.length) throw new AppError("CONFLICT", "You already took this exam");
       const st = await db.query<{ started_at: Date }>("SELECT started_at FROM quiz_starts WHERE quiz_id = $1 AND user_id = $2", [q.id, req.user!.id]);
       if (!st[0]) throw new AppError("CONFLICT", "Start the exam first");
       const elapsed = Date.now() - new Date(st[0].started_at).getTime();

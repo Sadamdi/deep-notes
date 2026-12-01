@@ -220,12 +220,14 @@ playRoutes.post(
       }
     }
     const correctCount = results.filter((r) => r.correct).length;
-    const speedBonusPoints = Math.round(speedBonus(body.elapsedMs, round.timeLimitSec) * (fractionSum / round.items.length));
+    // the browser reports the time; nobody answers faster than about 1.5 s per question, so a tiny claim cannot buy the bonus
+    const claimedMs = body.elapsedMs === undefined ? undefined : Math.max(body.elapsedMs, round.items.length * 1500);
+    const speedBonusPoints = Math.round(speedBonus(claimedMs, round.timeLimitSec) * (fractionSum / round.items.length));
     points += speedBonusPoints;
     // a double click sends the same round twice; only the first one counts
     const saved = await db.query(
       "INSERT INTO session_answers(session_id, user_id, round_index, results, correct_count, total, points, elapsed_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING 1",
-      [s.id, req.user!.id, n, JSON.stringify(results), correctCount, round.items.length, points, body.elapsedMs ?? null],
+      [s.id, req.user!.id, n, JSON.stringify(results), correctCount, round.items.length, points, claimedMs ?? null],
     );
     if (!saved.length) throw new AppError("CONFLICT", "You already answered this round");
     await db.query("UPDATE session_participants SET score = score + $1 WHERE session_id = $2 AND user_id = $3", [points, s.id, req.user!.id]);

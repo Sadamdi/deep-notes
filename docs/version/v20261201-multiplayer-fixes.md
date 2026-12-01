@@ -49,3 +49,5 @@ approves). Script: `agents/work/2026-12-01-multiplayer/multiplayer_ui.py`. Not c
 - Bubi buddy: above the navigation rail layer on wide screens (PR 39), it was visible but not clickable after PR 38.
 - Sources: at most 30 new sources per account per 10 minutes (file, text, link); a public workspace that anyone may
   edit could otherwise be flooded with material the AI must read.
+- Exam timer: the start response carries the server time, and the page corrects for a device clock that runs behind or
+  ahead (a 30 minute exam showed 30:46 on the live site with a device clock 46 s behind).

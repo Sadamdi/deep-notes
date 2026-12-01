@@ -8,6 +8,7 @@ import { logActivity } from "../../lib/activity.js";
 import { AppError } from "../../lib/errors.js";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
 import { sharedMaterialAccess, requireAuth } from "../../middleware/auth.js";
+import { rateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import {
   MAX_FILE_BYTES,
@@ -29,6 +30,8 @@ sourceRoutes.use(requireAuth);
 
 /** Quota that keeps one notebook from exhausting AI budget and storage on the shared demo server. */
 export const MAX_SOURCES_PER_NOTEBOOK = 40;
+// every new source is read by the AI; a public workspace that anyone may edit should not let one account flood it
+const uploadLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, key: (req) => `source:${req.user?.id}` });
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_BYTES, files: 1 } });
 
@@ -88,6 +91,7 @@ async function createSource(req: Request, title: string, kind: string, origin: s
 sourceRoutes.post(
   "/file",
   sharedMaterialAccess("editor"),
+  uploadLimit,
   upload.single("file"),
   asyncHandler(async (req, res) => {
     const f = req.file;
@@ -141,6 +145,7 @@ sourceRoutes.post(
 sourceRoutes.post(
   "/text",
   sharedMaterialAccess("editor"),
+  uploadLimit,
   validate("body", addTextSourceSchema),
   asyncHandler(async (req, res) => {
     const b = req.body as { title: string; text: string };
@@ -151,6 +156,7 @@ sourceRoutes.post(
 sourceRoutes.post(
   "/link",
   sharedMaterialAccess("editor"),
+  uploadLimit,
   validate("body", addLinkSourceSchema),
   asyncHandler(async (req, res) => {
     const b = req.body as { url: string; title?: string };

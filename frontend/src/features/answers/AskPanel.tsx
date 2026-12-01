@@ -28,6 +28,8 @@ export function AskPanel({ notebookId, sources, onCitationSelect }: { notebookId
   const sourceScopeKey = selectedSourceIds.slice().sort().join(",");
   const sourceVersion = activeSources.map((source) => `${source.id}:${source.chunkCount}`).sort().join("|");
   const canUseSources = activeSources.length > 0;
+  // a workspace started from the library gets its materials one by one; suggest once all of them are read
+  const stillReading = sources.some((source) => source.status === "processing");
   const [answer, setAnswer] = useState<AskResponse | null>(null);
   const [answerAnimationKey, setAnswerAnimationKey] = useState(0);
   const [validationError, setValidationError] = useState("");
@@ -38,7 +40,7 @@ export function AskPanel({ notebookId, sources, onCitationSelect }: { notebookId
       input: "",
       sourceIds: selectedSourceIds,
     })),
-    enabled: canUseSources,
+    enabled: canUseSources && !stillReading,
     staleTime: 5 * 60_000,
   });
   const ask = useMutation({
@@ -104,7 +106,8 @@ export function AskPanel({ notebookId, sources, onCitationSelect }: { notebookId
       {readySources.length > 0 && <section aria-label="Saran pertanyaan dari sumber" className="space-y-3 rounded-2xl bg-muted/50 p-4">
         <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-navy">Belum tahu harus bertanya apa?</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Bubi membuat saran dari materi yang sedang dipilih.</p></div><Sparkles aria-hidden="true" className="mt-1 size-4 shrink-0 text-teal"/></div>
         {!canUseSources && <p className="text-sm text-muted-foreground" role="status">Pilih setidaknya satu sumber yang siap dibaca.</p>}
-        {canUseSources && suggestions.isPending && <div className="flex items-center gap-3 rounded-xl bg-card p-3" role="status"><BubiMascot {...REACTION_FOR_EVENT.waiting_for_ai} className="h-10 w-auto" decorative/><p className="text-sm text-muted-foreground">Bubi sedang membaca {activeSources.length === 1 ? activeSources[0]!.title : `${activeSources.length} sumber terpilih`}…</p></div>}
+        {canUseSources && stillReading && <p className="rounded-xl bg-card p-3 text-sm text-muted-foreground" role="status">Bubi menunggu semua materi selesai dibaca sebelum membuat saran.</p>}
+        {canUseSources && !stillReading && suggestions.isPending && <div className="flex items-center gap-3 rounded-xl bg-card p-3" role="status"><BubiMascot {...REACTION_FOR_EVENT.waiting_for_ai} className="h-10 w-auto" decorative/><p className="text-sm text-muted-foreground">Bubi sedang membaca {activeSources.length === 1 ? activeSources[0]!.title : `${activeSources.length} sumber terpilih`}…</p></div>}
         {canUseSources && suggestions.isError && <div className="space-y-2" role="alert"><p className="text-sm text-destructive">{suggestionErrorMessage(suggestions.error)}</p><Button disabled={suggestions.isFetching} onClick={() => void suggestions.refetch()} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" className={suggestions.isFetching ? "animate-spin" : undefined}/>Coba lagi</Button></div>}
         {suggestions.data && !suggestions.data.grounded && <div className="space-y-2"><p className="text-sm text-muted-foreground">{suggestions.data.text}</p><Button disabled={suggestions.isFetching} onClick={() => void suggestions.refetch()} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" className={suggestions.isFetching ? "animate-spin" : undefined}/>Buat saran lagi</Button></div>}
         {suggestions.data?.grounded && <div className="space-y-3">

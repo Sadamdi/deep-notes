@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppDialog } from "@/components/shared/AppDialog";
 import { BubiLoading, ErrorState } from "@/components/shared/PageStates";
 import { sourceKey } from "@/features/notebooks/queries";
+import { LibraryPicker } from "@/features/library/LibraryPicker";
 import { ApiRequestError, api, jsonBody } from "@/lib/api";
 
 const acceptedFiles = ".pdf,.txt,.md,.docx,.pptx,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.mp4,.wav,.aac,.ogg,.webm";
@@ -109,7 +110,7 @@ export function SourceUploader({ notebookId, canUpload }: { notebookId: string; 
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-primary"><Upload aria-hidden="true" className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <h2 className="font-bold text-navy" id="source-upload-title">Kumpulkan bahan kuliah</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">PDF, slide, spreadsheet, gambar, audio, catatan, dan tautan halaman · maksimal {MAX_FILE_MB} MB per file.</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">PDF, slide, spreadsheet, gambar, audio, catatan, tautan halaman, atau materi siap pakai dari rak · maksimal {MAX_FILE_MB} MB per file.</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -117,6 +118,7 @@ export function SourceUploader({ notebookId, canUpload }: { notebookId: string; 
           <Button aria-busy={busy} disabled={!canUpload || busy} onClick={() => fileInput.current?.click()}>
             {busy ? <BubiLoading label="Bubi sedang membaca materi…" variant="compact" /> : <><Upload aria-hidden="true" />Pilih file</>}
           </Button>
+          <LibraryPicker disabled={!canUpload || busy} notebookId={notebookId} onAdded={(text) => { setError(""); setMessage(text); }} />
           <AppDialog
             description="Kami membaca halaman publik dan hanya menyimpan teks yang berhasil diekstrak."
             onOpenChange={setLinkOpen}

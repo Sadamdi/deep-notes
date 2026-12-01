@@ -69,12 +69,12 @@ export function BubiBuddy() {
   const toggle = (value: boolean) => { setHidden(value); storeHidden(value); };
 
   if (hidden) {
-    return <button className="fixed bottom-20 right-3 z-20 rounded-full border bg-card px-3 py-2 text-xs font-semibold text-navy shadow-md lg:bottom-4 lg:left-4 lg:right-auto" onClick={() => toggle(false)} type="button">Panggil Bubi</button>;
+    return <button className="fixed bottom-20 right-3 z-20 rounded-full border bg-card px-3 py-2 text-xs font-semibold text-navy shadow-md lg:z-50 lg:bottom-4 lg:left-4 lg:right-auto" onClick={() => toggle(false)} type="button">Panggil Bubi</button>;
   }
 
   // on wide screens Bubi sits in the free space under the navigation rail, so it never covers page buttons
   return (
-    <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:bottom-1 lg:left-3 lg:right-auto lg:flex-row-reverse">
+    <aside aria-label="Bubi, teman belajar" className="pointer-events-none fixed bottom-20 right-2 z-20 flex items-end gap-2 lg:z-50 lg:bottom-1 lg:left-3 lg:right-auto lg:flex-row-reverse">
       {speakingFor === pathname && <p className="mb-8 max-w-44 rounded-2xl rounded-br-sm border bg-card lg:rounded-br-2xl lg:rounded-bl-sm px-3 py-2 text-xs leading-5 text-navy shadow-md">{line?.say ?? scene.line}</p>}
       <div className="relative">
         <button aria-label="Sembunyikan Bubi" className="pointer-events-auto absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm" onClick={() => toggle(true)} type="button"><X aria-hidden="true" className="size-3" /></button>

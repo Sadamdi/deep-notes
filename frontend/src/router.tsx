@@ -11,6 +11,7 @@ const LoginPage = lazy(() => import("@/pages/LoginPage").then((module) => ({ def
 const RegisterPage = lazy(() => import("@/pages/RegisterPage").then((module) => ({ default: module.RegisterPage })));
 const RecoveryPage = lazy(() => import("@/pages/RecoveryPage").then((module) => ({ default: module.RecoveryPage })));
 const WorkspacesPage = lazy(() => import("@/pages/WorkspacesPage").then((module) => ({ default: module.WorkspacesPage })));
+const LibraryPage = lazy(() => import("@/pages/LibraryPage").then((module) => ({ default: module.LibraryPage })));
 const CreateWorkspacePage = lazy(() => import("@/pages/CreateWorkspacePage").then((module) => ({ default: module.CreateWorkspacePage })));
 const WorkspacePage = lazy(() => import("@/pages/WorkspacePage").then((module) => ({ default: module.WorkspacePage })));
 const WorkspaceGamePage = lazy(() => import("@/pages/WorkspaceGamePage").then((module) => ({ default: module.WorkspaceGamePage })));
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
       { path: "/saved", element: screen(FeedPage) },
       { path: "/workspaces", element: screen(WorkspacesPage) },
       { path: "/discover", element: screen(DiscoverPage) },
+      { path: "/library", element: screen(LibraryPage) },
       { path: "/profile", element: screen(ProfilePage) },
       { path: "/friends", element: screen(FriendsPage) },
       { path: "/account", element: screen(AccountSettingsPage) },

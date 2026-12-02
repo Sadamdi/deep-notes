@@ -9,6 +9,7 @@ type Scene = { match: RegExp; emotion: Emotion; line: string; moves: readonly An
 // Game, quiz, companion and classroom screens are left out: they already have their own Bubi stage.
 const scenes: readonly Scene[] = [
   { match: /^\/(home|following|saved)$/, emotion: "senang", line: "Hai! Mau lanjut belajar apa hari ini?", moves: ["wave", "nod", "jump"] },
+  { match: /^\/library$/, emotion: "antusias", line: "Pilih bidangmu, aku sudah siapkan materinya.", moves: ["hold_magnifier", "read_book", "thumbs_up"] },
   { match: /^\/discover$/, emotion: "antusias", line: "Cari ruang belajar yang cocok untukmu.", moves: ["hold_magnifier", "point_left", "lean_in"] },
   { match: /^\/workspaces$/, emotion: "senang", line: "Pilih ruang belajarmu.", moves: ["point_up", "wave", "nod"] },
   { match: /^\/workspaces\/new$/, emotion: "antusias", line: "Beri judul yang jelas supaya teman mudah menemukan.", moves: ["write_on_board", "thumbs_up", "lean_in"] },

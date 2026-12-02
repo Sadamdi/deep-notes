@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, Plus, Users } from "lucide-react";
+import { ArrowRight, FileText, Library, Plus, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,9 +11,9 @@ export function WorkspacesPage() {
   const notebooks = useNotebooks();
   return (
     <div className="space-y-6">
-      <PageTitle action={<Button asChild><Link to="/workspaces/new"><Plus aria-hidden="true" />Buat workspace</Link></Button>} description="Materi belajar kelompok yang hanya bisa diakses sesuai peranmu." eyebrow="Workspace Saya" title="Semua workspace" />
+      <PageTitle action={<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/library"><Library aria-hidden="true" />Rak materi</Link></Button><Button asChild><Link to="/workspaces/new"><Plus aria-hidden="true" />Buat workspace</Link></Button></div>} description="Materi belajar kelompok yang hanya bisa diakses sesuai peranmu." eyebrow="Workspace Saya" title="Semua workspace" />
       {notebooks.isPending ? <LoadingState label="Memuat workspace…" /> : notebooks.isError ? <ErrorState message={notebooks.error.message} onRetry={() => void notebooks.refetch()} /> : notebooks.data.length === 0 ? (
-        <EmptyState action={<Button asChild><Link to="/workspaces/new"><Plus aria-hidden="true" />Buat workspace</Link></Button>} description="Buat ruang belajar untuk satu mata kuliah dan mulai kumpulkan sumber bersama kelompokmu." title="Workspace belum dibuat" />
+        <EmptyState action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link to="/workspaces/new"><Plus aria-hidden="true" />Buat workspace</Link></Button><Button asChild variant="outline"><Link to="/library"><Library aria-hidden="true" />Mulai dari rak materi</Link></Button></div>} description="Buat ruang belajar untuk satu mata kuliah, atau mulai dari rak materi tanpa perlu unggah file." title="Workspace belum dibuat" />
       ) : (
         <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
           {notebooks.data.map((notebook) => (

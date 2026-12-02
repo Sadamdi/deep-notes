@@ -11,6 +11,7 @@ import { healthRoutes } from "./modules/health/health.routes.js";
 import { inviteRoutes, notebookRoutes, publicRoutes } from "./modules/notebooks/notebooks.routes.js";
 import { quizRoutes } from "./modules/quizzes/quizzes.routes.js";
 import { sourceRoutes } from "./modules/sources/sources.routes.js";
+import { libraryNotebookRoutes, libraryRoutes } from "./modules/library/library.routes.js";
 import { notificationRoutes } from "./modules/notifications/notifications.routes.js";
 import { publicationRoutes } from "./modules/publications/publications.routes.js";
 
@@ -25,7 +26,9 @@ apiRouter.use("/me", profileRoutes);
 apiRouter.use(publicationRoutes);
 apiRouter.use("/invites", inviteRoutes);
 apiRouter.use("/public", publicRoutes);
+apiRouter.use("/library", libraryRoutes);
 apiRouter.use("/notebooks/:id/sources", sourceRoutes);
+apiRouter.use("/notebooks/:id/library", libraryNotebookRoutes);
 apiRouter.use("/notebooks/:id/quizzes", quizRoutes);
 apiRouter.use("/companion", companionPublicRoutes);
 apiRouter.use("/notebooks/:id/companion", companionRoutes);

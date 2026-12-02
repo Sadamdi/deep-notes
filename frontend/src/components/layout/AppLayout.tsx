@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpenText, Compass, Gamepad2, Home, LogOut, Menu, PenTool, Plus, UserRound, Users } from "lucide-react";
+import { BookOpenText, Compass, Gamepad2, Home, Library, LogOut, Menu, PenTool, Plus, UserRound, Users } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import type { UserResponse } from "@deep-notes/shared";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ const desktopLinks = [
 
 const mobileLinks = [
   desktopLinks[0], desktopLinks[2], desktopLinks[1], desktopLinks[3], desktopLinks[4], desktopLinks[5],
+  { to: "/library", label: "Rak materi", key: "library", icon: Library, asset: "workspace" },
   { to: "/friends", label: "Teman belajar", key: "friends", icon: Users, asset: "friends" },
 ];
 
@@ -78,6 +79,7 @@ export function AppLayout({ user, children }: { user: UserResponse; children: Re
             <img alt="Deep Notes — Study Together" className="brand-wordmark-image" src="/assets/brand-wordmark-study-together.png" />
           </Link>
           <div className="flex items-center gap-2">
+            <Button asChild size="sm" variant="ghost"><Link title="Materi siap pakai dari berbagai bidang" to="/library"><Library aria-hidden="true" />Rak materi</Link></Button>
             <Button asChild size="sm" variant="ghost"><Link aria-label="Teman belajar" title="Teman belajar" to="/friends"><Users aria-hidden="true" />Teman belajar</Link></Button>
             <NotificationTrigger onOpenChange={setNotificationsOpen} />
           </div>

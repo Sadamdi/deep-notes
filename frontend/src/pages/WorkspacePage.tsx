@@ -24,6 +24,13 @@ export function WorkspacePage() {
   const currentUser = useAuthMe();
   const [selectedSourceId, setSelectedSourceId] = useState<string>();
   const [citation, setCitation] = useState<Citation | null>(null);
+  useEffect(() => {
+    // fetch the 3D room's code in idle time, so opening Ruang 3D does not wait for the download
+    const load = () => { void import("@/pages/WorkspaceWorldPage").then(() => import("@/features/world/WorldScene")).catch(() => {}); };
+    const idle = window.requestIdleCallback?.(load, { timeout: 4000 });
+    const timer = idle === undefined ? window.setTimeout(load, 2500) : undefined;
+    return () => { if (idle !== undefined) window.cancelIdleCallback?.(idle); if (timer !== undefined) window.clearTimeout(timer); };
+  }, []);
   const previousSourceStatuses = useRef(new Map<string, SourceResponse["status"]>());
   const [readySourceNotice, setReadySourceNotice] = useState<{ id: string; title: string } | null>(null);
 

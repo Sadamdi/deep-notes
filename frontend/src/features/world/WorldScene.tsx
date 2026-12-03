@@ -27,6 +27,8 @@ type Props = {
   onPick: (sourceId: string) => void;
   /** a line for the game monitor while a game is being prepared */
   screenStatus?: string;
+  /** a feature screen covers the room: redraw it rarely */
+  covered?: boolean;
   handle: { current: WorldHandle | null };
 };
 
@@ -162,11 +164,11 @@ function furniture(station: Station) {
   return group;
 }
 
-export default function WorldScene({ activeLesson, userId, players, pose, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick, screenStatus = "" }: Props) {
+export default function WorldScene({ activeLesson, userId, players, pose, follow, onNear, onOpen, onEntered, onFail, handle, content, onPick, screenStatus = "", covered = false }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
-  const live = useRef({ activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail });
-  live.current = { activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail };
+  const live = useRef({ activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail, covered });
+  live.current = { activeLesson, follow, onNear, onOpen, onEntered, content, onPick, screenStatus, players, pose, onFail, covered };
 
   useEffect(() => {
     const element = host.current;
@@ -181,6 +183,9 @@ export default function WorldScene({ activeLesson, userId, players, pose, follow
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     tune(renderer);
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    let shadowTick = false;
     if (prefersCalm()) renderer.shadowMap.enabled = false;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:manipulation";
     element.appendChild(renderer.domElement);
@@ -523,7 +528,15 @@ export default function WorldScene({ activeLesson, userId, players, pose, follow
     const gazeAt = new THREE.Vector3(0, 0.9, 0);
     let last = performance.now();
 
+    let coveredSince = 0;
+    const labelSizes = new WeakMap<HTMLElement, [number, number]>();
+    let sizeTick = 0;
     renderer.setAnimationLoop((now: number) => {
+      // under a covering screen (after its opening animation) the room only needs a frame now and then
+      if (live.current.covered) {
+        coveredSince ||= now;
+        if (now - coveredSince > 700 && now - last < 100) return;
+      } else coveredSince = 0;
       // capped higher than before, so a slow device walks at the same speed instead of in slow motion
       const delta = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -718,6 +731,9 @@ export default function WorldScene({ activeLesson, userId, players, pose, follow
           surface.opacity = solid ? 1 : corner.fade;
         }
       }
+      // shadows are redrawn every other frame; the figures move slowly enough that it does not show
+      shadowTick = !shadowTick;
+      renderer.shadowMap.needsUpdate = shadowTick;
       look.render();
 
       const width = element.clientWidth;
@@ -732,14 +748,17 @@ export default function WorldScene({ activeLesson, userId, players, pose, follow
         placed.push({ left: cx - half, right: cx + half, top: ((1 - top.y) / 2) * height + 8, bottom: ((1 - feet.y) / 2) * height });
       }
       const faded = new Set(corners.filter((corner) => corner.fade < 0.7).map((corner) => corner.station));
+      sizeTick = (sizeTick + 1) % 30;
       const ordered = tags.map((item) => ({ item, rank: item.station && item.station === near ? 0.5 : item.rank })).sort((a, b) => a.rank - b.rank);
       for (const { item } of ordered) {
         const point = item.anchor().project(camera);
         const x = ((point.x + 1) / 2) * width;
         const y = ((1 - point.y) / 2) * height;
+        // label sizes are read every half second, not every frame: reading one after moving another forces a
+        // full layout of the page for each label
+        if (sizeTick === 0 || !labelSizes.has(item.element)) labelSizes.set(item.element, [item.element.offsetWidth, item.element.offsetHeight]);
+        const [w, h] = labelSizes.get(item.element)!;
         item.element.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
-        const w = item.element.offsetWidth;
-        const h = item.element.offsetHeight;
         const rect = { left: x - w / 2 - 4, right: x + w / 2 + 4, top: y - h - 3, bottom: y + 3 };
         const clash = placed.some((other) => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top);
         const far = item.station ? Math.hypot(item.station.x - position.x, item.station.z - position.z) > 5.5 : false;

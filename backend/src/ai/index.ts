@@ -79,7 +79,7 @@ const normalize = (v: number[]) => {
 export function createRealAi(): AiProvider {
   const ring = new KeyRing(env.GEMINI_API_KEYS);
   const textModel = env.AI_TEXT_MODEL ?? "gemini-2.5-flash";
-  const fallbackModel = env.AI_FALLBACK_TEXT_MODEL ?? "provider-a/qwen3.8-flash";
+  const fallbackModel = env.AI_FALLBACK_TEXT_MODEL;
 
   async function viaGemini(system: string, user: string): Promise<string> {
     let last: unknown = new Error("no Gemini key available");
@@ -105,7 +105,7 @@ export function createRealAi(): AiProvider {
   }
 
   async function viaCompat(system: string, user: string): Promise<string> {
-    if (!env.OPENAI_COMPAT_BASE_URL || !env.OPENAI_COMPAT_API_KEY) throw new Error("no OpenAI-compatible fallback configured");
+    if (!env.OPENAI_COMPAT_BASE_URL || !env.OPENAI_COMPAT_API_KEY || !fallbackModel) throw new Error("no OpenAI-compatible fallback configured");
     const j = await postJson(
       `${env.OPENAI_COMPAT_BASE_URL.replace(/\/$/, "")}/chat/completions`,
       { model: fallbackModel, temperature: 0.2, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
@@ -117,7 +117,7 @@ export function createRealAi(): AiProvider {
 
   return {
     async generateJson(opts) {
-      const order = env.AI_PROVIDER_ORDER.filter((p) => (p === "gemini" ? env.GEMINI_API_KEYS.length > 0 : p === "openai-compat" ? !!env.OPENAI_COMPAT_API_KEY : false));
+      const order = env.AI_PROVIDER_ORDER.filter((p) => (p === "gemini" ? env.GEMINI_API_KEYS.length > 0 : p === "openai-compat" ? !!env.OPENAI_COMPAT_API_KEY && !!fallbackModel : false));
       if (order.length === 0) throw new Error("no AI provider configured");
       let last: unknown;
       for (const p of order) {

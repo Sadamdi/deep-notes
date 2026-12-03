@@ -30,7 +30,9 @@ const envSchema = z.object({
   OPENAI_COMPAT_API_KEY: z.string().optional(),
   // Chosen by the T-012 benchmark (agents/model-bench): see docs/product/MODEL_SELECTION.md
   AI_TEXT_MODEL: z.string().default("gemini-2.5-flash"),
-  AI_FALLBACK_TEXT_MODEL: z.string().default("provider-a/qwen3.8-flash"),
+  AI_FALLBACK_TEXT_MODEL: z.string().optional(),
+  // Optional file that replaces the built-in assistant rules (persona), so it can change without a release.
+  AI_PERSONA_FILE: z.string().optional(),
   // Embeddings are pinned to one model: vectors from different models are not comparable.
   AI_EMBED_MODEL: z.string().default("gemini-embedding-001"),
   AI_EMBED_DIMENSIONS: z.coerce.number().int().default(768),

@@ -183,6 +183,7 @@ describe("AI provider layer (HTTP stubbed)", () => {
     env.GEMINI_API_KEYS.splice(0, env.GEMINI_API_KEYS.length, "k1");
     env.OPENAI_COMPAT_BASE_URL = "https://proxy.test/v1";
     env.OPENAI_COMPAT_API_KEY = "fixture-proxy";
+    env.AI_FALLBACK_TEXT_MODEL = "fixture-model";
     vi.stubGlobal("fetch", async (url: string) =>
       String(url).includes("generativelanguage")
         ? new Response("down", { status: 503 })

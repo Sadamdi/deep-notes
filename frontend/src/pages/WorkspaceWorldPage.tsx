@@ -127,7 +127,7 @@ export function WorkspaceWorldPage() {
       ) : (
         <div data-world className={wide ? "fixed inset-0 z-50 bg-secondary" : "relative h-[68vh] min-h-96 overflow-hidden rounded-3xl border"}>
           <Suspense fallback={<LoadingState label="Membangun ruangan…" />}>
-            <WorldScene activeLesson={lesson} content={content} follow={follow} onPick={pick} userId={auth.data?.id ?? ""} players={presence.players} pose={presence.pose} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} screenStatus={starting ? "Menyusun soal…" : gameError ? "Coba lagi" : ""} />
+            <WorldScene activeLesson={lesson} content={content} follow={follow} onPick={pick} userId={auth.data?.id ?? ""} players={presence.players} pose={presence.pose} handle={handle} onEntered={entered} onFail={() => setFailed(true)} onNear={setNear} onOpen={open} covered={Boolean(screen)} screenStatus={starting ? "Menyusun soal…" : gameError ? "Coba lagi" : ""} />
           </Suspense>
           <Button className="absolute left-3 top-3 z-10" onClick={toggleWide} size="sm" type="button" variant="outline">{wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{wide ? "Kecilkan" : "Layar penuh"}</Button>
           {touring && !lesson && !screen && <WorldTour onDone={() => setTouring(false)} onShow={(station) => { setPanel(null); setPicked(""); if (station) handle.current?.focus(station); else handle.current?.leave(); }} />}

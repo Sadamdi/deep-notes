@@ -65,19 +65,26 @@ export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
   let level = 2;
   let frames = 0;
   let spent = 0;
+  let previous = 0;
   return {
     render: () => {
       if (level === 0) { renderer.render(scene, camera); return; }
-      const begin = performance.now();
       composer.render();
-      // measure after the first frames; a forced "high" (used for recording) never steps down
+      // the gap between frames includes the GPU (rendering itself is asynchronous); long pauses (hidden tab,
+      // a covering screen) are not counted. A forced "high" (used for recording) never steps down.
+      const now = performance.now();
+      const gap = previous ? now - previous : 0;
+      previous = now;
+      if (forced || gap <= 0 || gap > 100) return;
       frames += 1;
-      if (frames > 20 && !forced) spent += performance.now() - begin;
-      if (frames === 80 && !forced) {
-        const average = spent / 60;
-        if (average > 14) { level -= 1; ao.enabled = false; }
-        if (average > 22) { level = 0; glow.enabled = false; }
-        frames = 21;
+      if (frames <= 15) return;
+      spent += gap;
+      if (frames === 45) {
+        const average = spent / 30;
+        // below about 50 frames a second the AO goes, below about 36 the glow goes too
+        if (average > 20 && level === 2) { level = 1; ao.enabled = false; }
+        else if (average > 28) { level = 0; glow.enabled = false; }
+        frames = 15;
         spent = 0;
       }
     },

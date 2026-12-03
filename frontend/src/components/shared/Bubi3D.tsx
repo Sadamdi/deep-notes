@@ -299,19 +299,20 @@ export function buildBubi() {
   root.add(shadow);
 
   const hem = Float32Array.from(position.array);
-  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, tentacles, shadow, dome, hem, frames: 0, face, autoBlink: true, cheeks: 0 };
+  return { root, body, head, eyes, pupils, brows, smile, mouth, arms, legs, tentacles, shadow, dome, hem, angles: null as Float32Array | null, frames: 0, face, autoBlink: true, cheeks: 0 };
 }
 
 // the scalloped hem trails behind the body like jelly; the face is repainted from the expression objects
 export function wobble(rig: Rig, time: number, energy: number) {
   const position = rig.dome.attributes.position as THREE.BufferAttribute;
+  rig.angles ??= Float32Array.from({ length: position.count }, (_, i) => Math.atan2(rig.hem[i * 3]!, rig.hem[i * 3 + 2]!) * 3);
   for (let i = 0; i < position.count; i += 1) {
     const x = rig.hem[i * 3]!;
     const y = rig.hem[i * 3 + 1]!;
     const z = rig.hem[i * 3 + 2]!;
     if (y > -0.1) continue;
     const depth = Math.min(1, (-y - 0.1) / 0.5);
-    const wave = Math.sin(time * 6 + Math.atan2(x, z) * 3) * (0.018 + energy) * depth;
+    const wave = Math.sin(time * 6 + rig.angles[i]!) * (0.018 + energy) * depth;
     position.setXYZ(i, x * (1 + wave), y + wave * 0.6, z * (1 + wave));
   }
   position.needsUpdate = true;

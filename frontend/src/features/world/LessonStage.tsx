@@ -110,6 +110,9 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     tune(renderer);
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    let shadowTick = false;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     element.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
@@ -464,6 +467,9 @@ export default function LessonStage({ notebookId, sources, initialSourceId, onLe
       camera.position.x += reach;
       camera.lookAt(reach * (1 - cozy) - 0.1 * cozy, 1.75 - 0.45 * cozy, -1.6 + 1.75 * cozy);
       if (!calm) air.update(delta, time);
+      // shadows are redrawn every other frame; the figures move slowly enough that it does not show
+      shadowTick = !shadowTick;
+      renderer.shadowMap.needsUpdate = shadowTick;
       look.render();
     });
 
